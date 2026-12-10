@@ -10,8 +10,8 @@
 | Files changed | `supabase/migrations/20261007000000_exam_broadcast.sql`, `supabase/tests/exam_broadcast_test.sql`, `backend/functions/results/{handler,parse}.ts`, `backend/tests/results.test.ts`, `frontend/assets/js/student/components/question.js`, `frontend/assets/js/student/screens/exam.js`, `frontend/sw.js`, `frontend/tests/monitor_e2e.py`, `.ai/{04,05,07,08}.md`. |
 | Database/config changes | **APPLIED LIVE (2026-12-10 via Supabase MCP):** `fix_auto_exam_open_status` (`20261210045156`) and `exam_broadcast` (`20261210045234`) applied; both live rolled-back SQL tests passed; `results` Edge Function deployed **v7 ACTIVE** (`verify_jwt: false`); Security Advisor 0 ERROR; fingerprint intact (40 questions, 0 exams, 0 sessions, 3 profiles, 7 backups, 86 public functions). |
 | Tests | Backend **183 passed**, frontend unit **44 passed**, `deno lint` clean (106 files), Playwright `student_e2e` (92), `monitor_e2e` (36 × 3 runs), `results_e2e` (87), `exams_e2e` (98), `teacher_e2e` (37) all green. |
-| Open tasks | Cloudflare Pages URL live verification (awaiting URL from owner); TASK-033 (D-2), TASK-044 (scale/perf), TASK-045 (D-3). |
-| Next recommended task | Verify the hosted Cloudflare Pages URL once provided by the owner, and push/release `ai-development` when approved. |
+| Open tasks | Push `ai-development` and merge to `publish` (once owner approves) so Cloudflare Pages deploys the new SW/audio fixes; TASK-033 (D-2), TASK-044 (scale/perf), TASK-045 (D-3). |
+| Next recommended task | Owner approval to push `ai-development` / merge into `publish` for Cloudflare Pages deploy, then start the next feature upgrades requested by the owner. |
 | Important notes | Working branch is `ai-development`. Never merge/push directly to `publish` without explicit owner approval. |
 
 **Previous short header (2026-10-23, Google Antigravity — End-to-End Trial & Feature Expansion Pass)**

@@ -12,8 +12,8 @@
      - Added rolled-back SQL test `supabase/tests/exam_broadcast_test.sql`.
   2. **Audio Play Limit Persistence (`frontend/assets/js/student/components/question.js`, `screens/exam.js`):**
      - Switched play counter from `sessionStorage` (`ENG_AUDIO_PLAY_${file.id}`) to `localStorage` scoped per session (`ENG_AUDIO_PLAY_${sessionId}_${file.id}`) with `Number.isFinite` guard, preventing resets across tabs while isolating separate exam sessions/retakes.
-  3. **Service Worker Teacher Bypass (`frontend/sw.js`):**
-     - Bypassed `/teacher` paths completely so student shell caching never intercepts `/teacher/` or serves student HTML offline at `/teacher/`; bumped `CACHE_NAME` to `eng-test-student-v2.2`.
+  3. **Service Worker Teacher & Cross-Origin Bypass (`frontend/sw.js`):**
+     - Bypassed `/teacher` paths and all cross-origin requests (`url.origin !== self.location.origin`) so student shell caching never intercepts `/teacher/`, never serves student HTML offline at `/teacher/`, and never triggers CSP `connect-src` failures on Google Fonts reloads (caught live on `https://english-test-v2.pages.dev/`); bumped `CACHE_NAME` to `eng-test-student-v2.2`.
   4. **Monitor E2E Flake Fix (`frontend/tests/monitor_e2e.py`):**
      - Fixed race in "empty hub explains itself" by waiting for `.list-status p.sub` instead of `.list-status, .qtable` (which matched the empty skeleton before `results.activity()` finished).
 - **Live health probe (2026-12-10):** Supabase project `lbhnadqmokloyfarrzfv` confirmed running (`auth/v1/health` 200, `auth/v1/settings` email ON / signups OFF, `rest/v1/` 401 locked down, all 10 Edge Functions alive).

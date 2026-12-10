@@ -57,9 +57,11 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Never cache backend Edge Functions, auth, storage calls, or the teacher/admin app
+  // Only handle same-origin student shell requests. Cross-origin requests (Supabase API/storage,
+  // Google Fonts) must bypass the service worker so CSP connect-src never blocks font stylesheets,
+  // and the teacher/admin app is never cached by the student shell.
   if (
-    url.origin.includes("supabase.co") ||
+    url.origin !== self.location.origin ||
     url.pathname.includes("/functions/") ||
     url.pathname.startsWith("/teacher") ||
     url.pathname.includes("/teacher/")
