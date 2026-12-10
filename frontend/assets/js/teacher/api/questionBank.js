@@ -8,6 +8,12 @@ export const questionBank = {
   list: (filters) => call({ action: "list", ...filters }),
   get: (id) => call({ action: "get", id }).then((r) => r.question),
   topics: () => call({ action: "topics" }).then((r) => r.topics),
+  createTopic: (name) =>
+    call({ action: "topic_create", name }).then((r) => r.topic),
+  renameTopic: (id, name) =>
+    call({ action: "topic_rename", id, name }).then((r) => r.topic),
+  deleteTopic: (id) =>
+    call({ action: "topic_delete", id }).then((r) => r.result),
   classLabels: (prefix) =>
     call({ action: "class_labels", prefix }).then((r) => r.labels),
   remove: (id) => call({ action: "remove", id }).then((r) => r.result),

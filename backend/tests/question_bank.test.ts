@@ -372,3 +372,41 @@ Deno.test("isolation: an admin hands over their own id too — the SQL decides w
   await createHandler(() => db)(post({ action: "list" }));
   assert.equal(calls.at(-1)!.args.p_actor, TEACHER);
 });
+
+// ---------- folder management (create / rename / delete) ----------
+Deno.test("topic_create, topic_rename, and topic_delete call their RPCs with p_actor", async () => {
+  const TID = "33333333-3333-4333-8333-333333333333";
+  const { db, calls } = fakeDb((name) => {
+    if (name === "create_topic") return { data: { id: TID, name: "Chapter 1", question_count: 0, created: true } };
+    if (name === "rename_topic") return { data: { id: TID, name: "Unit 1", moved: 4, merged: false, scoped: false } };
+    if (name === "delete_topic") return { data: { id: TID, name: "Unit 1", uncategorized: 4, deleted: true } };
+    return { data: null };
+  });
+  const h = createHandler(() => db);
+
+  const c = await h(post({ action: "topic_create", name: "  Chapter 1  " }));
+  assert.equal(c.status, 200);
+  assert.deepEqual(await c.json(), { topic: { id: TID, name: "Chapter 1", question_count: 0, created: true } });
+  assert.deepEqual(calls.at(-1), { name: "create_topic", args: { p_name: "Chapter 1", p_actor: TEACHER } });
+
+  const r = await h(post({ action: "topic_rename", id: TID, name: "Unit 1" }));
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).topic.name, "Unit 1");
+  assert.deepEqual(calls.at(-1), { name: "rename_topic", args: { p_id: TID, p_name: "Unit 1", p_actor: TEACHER } });
+
+  const d = await h(post({ action: "topic_delete", id: TID }));
+  assert.equal(d.status, 200);
+  assert.equal((await d.json()).result.deleted, true);
+  assert.deepEqual(calls.at(-1), { name: "delete_topic", args: { p_id: TID, p_actor: TEACHER } });
+});
+
+Deno.test("folder actions reject invalid names, bad ids, and tokenless calls", async () => {
+  const { db, calls } = fakeDb();
+  const h = createHandler(() => db);
+  assert.equal((await h(post({ action: "topic_create", name: "   " }))).status, 400);
+  assert.equal((await h(post({ action: "topic_create", name: "bad<tag>" }))).status, 400);
+  assert.equal((await h(post({ action: "topic_rename", id: "not-a-uuid", name: "Ok" }))).status, 400);
+  assert.equal((await h(post({ action: "topic_delete", id: "not-a-uuid" }))).status, 400);
+  assert.equal((await h(post({ action: "topic_create", name: "Ok" }, null))).status, 401);
+  assert.equal(calls.length, 0);
+});

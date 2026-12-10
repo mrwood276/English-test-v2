@@ -111,6 +111,8 @@ class Server:
         ]
         self.fail_account = False; self.account_passwords = []
         self.passages = [{"id": "pa1", "title": "The Lost Wallet", "body": "Dina found a <u>brown</u> wallet.", "question_count": 3, "created_by": "u1"}, {"id": "pa2", "title": "The Smart Monkey", "body": "A clever monkey sat on a branch.", "question_count": 1, "created_by": "u2"}]
+        self.topics = {}   # id -> name (persists empty folders and stable ids across rename/delete)
+        self._topic_seq = 0
     # ---------- teacher data isolation (TASK-048, DEC-041) ----------
     # The signed-in person (self.role) sees only their own questions and reading texts; the admin
     # (u1) sees the whole school. A foreign id behaves exactly like a missing one.
@@ -206,8 +208,15 @@ class Server:
                 self.fail_list -= 1
                 return route.fulfill(status=500, content_type="application/json", body=json.dumps({"error": "Something went wrong. Please try again.", "code": "internal_error"}))
             rows = self.own_qs([q for q in self.qs if q["is_archived"] == bool(body.get("archived"))])
+            own_active = self.own_qs([q for q in self.qs if not q["is_archived"]])
+            uncat_count = sum(1 for q in own_active if not (q.get("topic") or "").strip())
             if body.get("q"): rows = [q for q in rows if body["q"].lower() in q["body"].lower()]
-            for k in ["topic", "difficulty", "type"]:
+            if body.get("topic"):
+                if str(body["topic"]).lower() == "__none__":
+                    rows = [q for q in rows if not (q.get("topic") or "").strip()]
+                else:
+                    rows = [q for q in rows if str(q["topic"]).lower() == str(body["topic"]).lower()]
+            for k in ["difficulty", "type"]:
                 if body.get(k): rows = [q for q in rows if str(q[k]).lower() == str(body[k]).lower()]
             if body.get("class_label"): rows = [q for q in rows if body["class_label"] in q["class_labels"]]
             if body.get("used") == "unused": rows = [q for q in rows if q["used_in_exams"] == 0]
@@ -217,7 +226,7 @@ class Server:
             if sort == "oldest": rows.sort(key=lambda q: q["created"])
             if sort == "body": rows.sort(key=lambda q: q["body"])
             size = body.get("page_size", 25); page = body.get("page", 1)
-            return ok({"items": [self.item(q) for q in rows[(page - 1) * size: page * size]], "total": self.fake_total if self.fake_total is not None else len(rows), "page": page, "page_size": size})
+            return ok({"items": [self.item(q) for q in rows[(page - 1) * size: page * size]], "total": self.fake_total if self.fake_total is not None else len(rows), "page": page, "page_size": size, "uncategorized_count": uncat_count, "all_count": len(own_active)})
         if a == "get":
             q = next((q for q in self.own_qs(self.qs) if q["id"] == body["id"]), None)
             return ok({"question": self.full(q)}) if q else route.fulfill(status=404, content_type="application/json", body=json.dumps({"error": "That question no longer exists.", "code": "not_found"}))
@@ -345,10 +354,86 @@ class Server:
             pid = f"pa{len(self.passages) + 1}"
             self.passages.append({"id": pid, "title": body["title"], "body": body["body"], "question_count": 0, "created_by": self.actor_id()})
             return ok({"id": pid})
+        def sync_topics():
+            existing_norm = {" ".join(v.lower().split()): k for k, v in self.topics.items()}
+            for q in self.qs:
+                t = (q.get("topic") or "").strip()
+                if t and " ".join(t.lower().split()) not in existing_norm:
+                    self._topic_seq += 1
+                    tid = f"77777777-7777-4777-8777-{self._topic_seq:012d}"
+                    self.topics[tid] = t
+                    existing_norm[" ".join(t.lower().split())] = tid
         if a == "topics":
+            sync_topics()
             own = [q for q in self.own_qs(self.qs) if not q["is_archived"]]
-            names = sorted({q["topic"] for q in own if q["topic"]})
-            return ok({"topics": [{"id": f"t{i + 1}", "name": n, "question_count": sum(1 for q in own if q["topic"] == n)} for i, n in enumerate(names)]})
+            items = [{"id": tid, "name": name, "question_count": sum(1 for q in own if (q.get("topic") or "").lower() == name.lower())}
+                     for tid, name in sorted(self.topics.items(), key=lambda kv: kv[1].lower())]
+            return ok({"topics": items})
+        if a == "topic_create":
+            sync_topics()
+            name = " ".join(str(body.get("name") or "").split())
+            if not name: return route.fulfill(status=400, content_type="application/json", body=json.dumps({"error": "Folder name is required.", "code": "bad_request"}))
+            if name.lower() == "__none__": return route.fulfill(status=400, content_type="application/json", body=json.dumps({"error": "That folder name is reserved.", "code": "bad_request"}))
+            for tid, existing in self.topics.items():
+                if existing.lower() == name.lower():
+                    own = [q for q in self.own_qs(self.qs) if not q["is_archived"]]
+                    cnt = sum(1 for q in own if (q.get("topic") or "").lower() == existing.lower())
+                    return ok({"topic": {"id": tid, "name": existing, "question_count": cnt, "created": False}})
+            self._topic_seq += 1
+            tid = f"77777777-7777-4777-8777-{self._topic_seq:012d}"
+            self.topics[tid] = name
+            return ok({"topic": {"id": tid, "name": name, "question_count": 0, "created": True}})
+        if a == "topic_rename":
+            sync_topics()
+            tid = body.get("id")
+            old = self.topics.get(tid)
+            if old is None: return route.fulfill(status=400, content_type="application/json", body=json.dumps({"error": "That folder no longer exists.", "code": "bad_request"}))
+            name = " ".join(str(body.get("name") or "").split())
+            if not name: return route.fulfill(status=400, content_type="application/json", body=json.dumps({"error": "Folder name is required.", "code": "bad_request"}))
+            target_id = next((k for k, v in self.topics.items() if v.lower() == name.lower()), None)
+            moved = 0
+            merged = False
+            scoped = False
+            has_foreign = any((q.get("topic") or "").lower() == old.lower() and q.get("created_by") != self.actor_id() for q in self.qs)
+            if self.role == "admin" or not has_foreign:
+                if target_id and target_id != tid:
+                    final_name = self.topics[target_id]
+                    for q in self.qs:
+                        if (q.get("topic") or "").lower() == old.lower():
+                            q["topic"] = final_name; moved += 1
+                    del self.topics[tid]
+                    merged = True
+                    return ok({"topic": {"id": target_id, "name": final_name, "moved": moved, "merged": True, "scoped": False}})
+                self.topics[tid] = name
+                for q in self.qs:
+                    if (q.get("topic") or "").lower() == old.lower():
+                        q["topic"] = name; moved += 1
+                return ok({"topic": {"id": tid, "name": name, "moved": moved, "merged": False, "scoped": False}})
+            scoped = True
+            if target_id is None:
+                self._topic_seq += 1
+                target_id = f"77777777-7777-4777-8777-{self._topic_seq:012d}"
+                self.topics[target_id] = name
+            final_name = self.topics[target_id]
+            for q in self.own_qs(self.qs):
+                if (q.get("topic") or "").lower() == old.lower():
+                    q["topic"] = final_name; moved += 1
+            return ok({"topic": {"id": target_id, "name": final_name, "moved": moved, "merged": False, "scoped": scoped}})
+        if a == "topic_delete":
+            sync_topics()
+            tid = body.get("id")
+            old = self.topics.get(tid)
+            if old is None: return route.fulfill(status=400, content_type="application/json", body=json.dumps({"error": "That folder no longer exists.", "code": "bad_request"}))
+            moved = 0
+            targets = self.qs if self.role == "admin" else self.own_qs(self.qs)
+            for q in targets:
+                if (q.get("topic") or "").lower() == old.lower():
+                    q["topic"] = ""; moved += 1
+            still_used = any((q.get("topic") or "").lower() == old.lower() for q in self.qs)
+            deleted = False
+            if self.role == "admin" or not still_used:
+                del self.topics[tid]; deleted = True
+            return ok({"result": {"id": tid, "name": old, "uncategorized": moved, "deleted": deleted}})
         if a == "class_labels":
             own = [q for q in self.own_qs(self.qs) if not q["is_archived"]]
             counts = {}

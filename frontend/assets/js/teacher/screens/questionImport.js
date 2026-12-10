@@ -11,6 +11,7 @@ import { EXAMPLE_TEXT, parsePastedText } from "../import/text.js";
 import { buildDrafts, LIMITS, recordsFromRows } from "../import/rows.js";
 import { dupKey } from "../import/rules.js";
 import { SessionExpiredError } from "../../core/auth.js";
+import { ACTIVE_FOLDER_KEY } from "./questionBank.js";
 
 const MAX_FILE_BYTES = 2_000_000;
 const errorText = (err) =>
@@ -54,6 +55,18 @@ const statusPill = (s) => {
  * Nothing is saved before the review is confirmed; the server saves everything in one transaction.
  */
 export function renderQuestionImport(container) {
+  // Carry active folder when arriving from a folder in Question Bank.
+  let carriedFolder = "";
+  try {
+    const stored = sessionStorage.getItem(ACTIVE_FOLDER_KEY);
+    if (stored) {
+      sessionStorage.removeItem(ACTIVE_FOLDER_KEY);
+      carriedFolder = stored;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+
   const state = {
     drafts: [],
     existingTitles: new Set(),
@@ -85,6 +98,7 @@ export function renderQuestionImport(container) {
     class: "input",
     id: "imp-default-topic",
     list: "imp-topic-list",
+    value: carriedFolder,
     placeholder: "used when a row has none",
   });
   const topicList = h("datalist", { id: "imp-topic-list" });
@@ -207,7 +221,7 @@ export function renderQuestionImport(container) {
         "Class labels (separate with commas)",
       ),
       defaultsLabels,
-      h("label", { class: "lbl", for: "imp-default-topic" }, "Topic"),
+      h("label", { class: "lbl", for: "imp-default-topic" }, "Folder / Topic"),
       defaultsTopic,
       topicList,
       h("label", { class: "lbl", for: "imp-default-difficulty" }, "Difficulty"),
@@ -268,7 +282,15 @@ export function renderQuestionImport(container) {
     ),
   );
 
-  mount(container, pickCard, defaultsCard, reviewCard);
+  const folderPill = carriedFolder
+    ? h(
+      "div",
+      { class: "folder-context-pill", id: "imp-folder-pill" },
+      icon("folder"),
+      `Importing into folder: ${carriedFolder}`,
+    )
+    : null;
+  mount(container, folderPill, pickCard, defaultsCard, reviewCard);
 
   // ---------- reading the source ----------
   async function readSource() {

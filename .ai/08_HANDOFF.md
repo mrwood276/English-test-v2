@@ -1,6 +1,19 @@
 # 08 HANDOFF
 
-**Short header (2026-12-10, Google Antigravity — Question Bank & Exam Editor Workflow Polish)**
+**Short header (2026-12-10, Google Antigravity — Full Folder System Rework)**
+
+| | |
+|---|---|
+| AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
+| Task | Rework the question folder system across DB, Edge Function, Question Bank, Question Editor, Question Import, and Exam Editor so folders work as a real Google Drive-style organizer instead of only appearing inside the exam picker. |
+| Completed | **SQL + Edge (LIVE):** added `create_topic`, `rename_topic`, `delete_topic` (DEC-041 multi-teacher safe, `service_role`-only) and `list_questions` `__none__` Uncategorized filter + counts (`20261210100000_folder_management.sql`, live ledger `20261210070557`); wired `topic_create`/`topic_rename`/`topic_delete` in `question-bank` Edge Function (**v11 ACTIVE**, `verify_jwt: false`). **Frontend:** rebuilt Question Bank with a Google Drive-style left Folder Explorer Sidebar (`+ New`, `All questions`, `Uncategorized`, all folders w/ live counts), Active Folder Banner (`Create exam`, `Rename`, `Delete`), empty-folder CTAs, auto-carry folder context into `+ Add question` and `Import` (`ACTIVE_FOLDER_KEY`), visual folder chips in Exam Editor (both manual & Draw-by-filter), and 3-column desktop preview column auto-fit. |
+| Files changed | `supabase/migrations/20261210100000_folder_management.sql`, `supabase/tests/folder_management_test.sql`, `backend/functions/question-bank/handler.ts`, `backend/tests/question_bank.test.ts`, `frontend/assets/js/shared/icons.js`, `frontend/assets/js/teacher/api/questionBank.js`, `frontend/assets/js/teacher/components/folderDialog.js`, `frontend/assets/js/teacher/screens/{questionBank,questionEditor,questionImport,examEditor}.js`, `frontend/assets/css/questions.css`, `frontend/tests/{mock_server.py,question_bank_e2e.py,exams_e2e.py}`, `.ai/{04,07,08}.md`. |
+| Database/config changes | **APPLIED LIVE (2026-12-10 via Supabase MCP):** `folder_management` (`20261210070557`) applied; rolled-back SQL test passed live; `question-bank` deployed **v11 ACTIVE**; Security Advisor **0 ERROR**; live fingerprint intact (40 questions, 0 exams, 0 sessions, 3 profiles, 7 backups, 14 topics, 89 public functions). |
+| Tests | Backend **185 passed**, frontend unit **44 passed**, `deno lint` clean (106 files), all **14 Playwright E2E suites (884 checks)** PASS (`question_bank` 178, `exams` 106), **`a11y_check.py` 0 serious/critical violations**, desktop & mobile visual audit clean (0 horizontal overflow). |
+| Open tasks | Push `ai-development` and merge into `publish` when owner approves so Cloudflare Pages deploys the reworked folder UI; TASK-033 (D-2), TASK-044, TASK-045 (D-3). |
+| Next recommended task | Owner approval to push/merge to `publish`, then continue polishing whichever teacher/student workflow the owner picks next. |
+
+**Previous short header (2026-12-10, Google Antigravity — Question Bank & Exam Editor Workflow Polish)**
 
 | | |
 |---|---|

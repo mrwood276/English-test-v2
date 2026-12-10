@@ -16,6 +16,7 @@ import { chipsInput } from "../components/chipsInput.js";
 import { passageDialog } from "../components/passageDialog.js";
 import { clearLeaveGuard, setLeaveGuard } from "../guard.js";
 import { SessionExpiredError } from "../../core/auth.js";
+import { ACTIVE_FOLDER_KEY } from "./questionBank.js";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 const MIN_MC = 2;
@@ -73,11 +74,25 @@ export async function renderQuestionEditor(
   }
   if (stale()) return;
 
+  // Carry the active folder when arriving from a folder in Question Bank.
+  let carriedFolder = "";
+  if (!isEdit && !carry.topic) {
+    try {
+      const stored = sessionStorage.getItem(ACTIVE_FOLDER_KEY);
+      if (stored) {
+        sessionStorage.removeItem(ACTIVE_FOLDER_KEY);
+        carriedFolder = stored;
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }
+
   // ---------- state ----------
   const state = {
     type: loaded ? loaded.type : "multiple_choice",
     difficulty: loaded ? loaded.difficulty : carry.difficulty || "medium",
-    topic: loaded ? loaded.topic || "" : carry.topic || "",
+    topic: loaded ? loaded.topic || "" : carry.topic || carriedFolder || "",
     weight: loaded ? String(Number(loaded.weight)) : "1",
     body: loaded ? loaded.body : "",
     explanation: loaded ? loaded.explanation || "" : "",
@@ -987,6 +1002,14 @@ export async function renderQuestionEditor(
             "Question bank",
           ),
           h("h1", {}, isEdit ? "Edit question" : "Add question"),
+          !isEdit && state.topic
+            ? h(
+              "div",
+              { class: "folder-context-pill", id: "q-folder-pill" },
+              icon("folder"),
+              `Adding to folder: ${state.topic}`,
+            )
+            : null,
         ),
         h(
           "div",

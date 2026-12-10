@@ -460,12 +460,14 @@ with sync_playwright() as pw:
     check("and the hint goes with it", page.is_hidden("#ee-reorder-hint"))
     check("the question that is left is still number 1", chosen_pos() == ["1"], str(chosen_pos()))
 
-    # selecting a folder in the picker filters the bank and surfaces a 1-click "+ Add all in folder" button
+    # visual folder chips bar in picker filters the bank and syncs with #ee-picker-folder
     chosen_count_before = len(page.query_selector_all(".chosen-item"))
-    page.select_option("#ee-picker-folder", "Narrative Text")
+    page.wait_for_selector("#ee-folder-bar:not([hidden]) .ee-folder-chip[data-folder='Narrative Text']")
+    page.click("#ee-folder-bar .ee-folder-chip[data-folder='Narrative Text']")
     page.wait_for_selector("#ee-add-folder-btn:not([hidden])")
-    check("selecting a folder filters the picker without silently adding",
+    check("clicking a visual folder chip filters the picker without silently adding",
           len(page.query_selector_all(".chosen-item")) == chosen_count_before
+          and page.input_value("#ee-picker-folder") == "Narrative Text"
           and "Narrative Text" in page.inner_text("#ee-add-folder-btn"))
 
     # 1-click "+ Add" button on a picker row adds that single question immediately

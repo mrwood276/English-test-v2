@@ -13,7 +13,7 @@ import {
 } from "../components/questionView.js";
 import { duplicateGroupsDialog } from "../components/duplicateGroupsDialog.js";
 import { bulkEditDialog } from "../components/bulkEditDialog.js";
-import { folderDialog } from "../components/folderDialog.js";
+import { folderDialog, folderNameDialog } from "../components/folderDialog.js";
 import {
   examQuestionsDialog,
   examQuestionsResult,
@@ -22,6 +22,7 @@ import { SessionExpiredError } from "../../core/auth.js";
 
 const PAGE_SIZE = 25;
 export const DRAFT_EXAM_QUESTIONS_KEY = "ENGLISH_TEST_V2_DRAFT_EXAM_QUESTIONS";
+export const ACTIVE_FOLDER_KEY = "ENGLISH_TEST_V2_ACTIVE_FOLDER";
 const errorText = (err) =>
   err.message || "Something went wrong. Please try again.";
 // When the session ended, core/api.js already sent the person back to sign in; nothing more to show here.
@@ -42,6 +43,8 @@ export function renderQuestionBank(container) {
     },
     page: 1,
     total: 0,
+    allCount: null,
+    uncategorizedCount: null,
     items: [],
     selectedId: null,
     // The questions ticked for a bulk change. Deliberately kept across pages and filter changes: the ids
@@ -71,7 +74,10 @@ export function renderQuestionBank(container) {
       options.map(([value, text]) => h("option", { value }, text)),
     );
   const classSelect = select("qb-class", "Class label", [["", "All classes"]]);
-  const topicSelect = select("qb-topic", "Topic", [["", "All topics"]]);
+  const topicSelect = select("qb-topic", "Folder", [
+    ["", "All folders"],
+    ["__none__", "Uncategorized"],
+  ]);
   const difficultySelect = select("qb-difficulty", "Difficulty", [
     ["", "Any difficulty"],
     ["easy", "Easy"],
@@ -105,11 +111,36 @@ export function renderQuestionBank(container) {
   );
   resetFiltersBtn.addEventListener("click", clearFilters);
 
-  const folderBar = h("div", {
-    class: "folder-bar",
-    id: "qb-folder-bar",
-    role: "navigation",
-    "aria-label": "Folders",
+  const newFolderBtn = h(
+    "button",
+    {
+      class: "btn small ghost folder-new-btn",
+      id: "qb-new-folder",
+      type: "button",
+      title: "Create a new folder",
+    },
+    icon("plus"),
+    "New",
+  );
+  const folderRailList = h("div", { class: "folder-rail-list" });
+  const folderBar = h(
+    "aside",
+    {
+      class: "card folder-rail",
+      id: "qb-folder-bar",
+      "aria-label": "Folders",
+    },
+    h(
+      "div",
+      { class: "folder-rail-head" },
+      h("span", { class: "folder-rail-title" }, "Folders"),
+      newFolderBtn,
+    ),
+    folderRailList,
+  );
+  const folderBanner = h("div", {
+    class: "folder-banner",
+    id: "qb-folder-banner",
     hidden: true,
   });
 
@@ -174,16 +205,30 @@ export function renderQuestionBank(container) {
   // ---------- the duplicate notice (mockup 6) ----------
   const banner = h("div", { class: "banner", role: "status", hidden: true });
 
+  function carryActiveFolder() {
+    const active = state.filters.topic;
+    try {
+      if (active && active !== "__none__") {
+        sessionStorage.setItem(ACTIVE_FOLDER_KEY, active);
+      } else {
+        sessionStorage.removeItem(ACTIVE_FOLDER_KEY);
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }
   const addButton = h(
     "a",
     { class: "btn", href: "#/questions/new" },
     icon("plus"),
     "Add question",
   );
+  addButton.addEventListener("click", carryActiveFolder);
   const importButton = h("a", {
     class: "btn ghost",
     href: "#/questions/import",
   }, "Import");
+  importButton.addEventListener("click", carryActiveFolder);
 
   mount(
     container,
@@ -195,30 +240,44 @@ export function renderQuestionBank(container) {
     ),
     h(
       "div",
-      { class: "toolbar" },
-      h("label", { class: "search", for: "qb-search" }, icon("search"), search),
-      classSelect,
-      topicSelect,
-      difficultySelect,
-      typeSelect,
-      usedSelect,
-      sortSelect,
+      { class: "qb-explorer" },
+      folderBar,
       h(
-        "label",
-        { class: "check", for: "qb-archived" },
-        archivedBox,
-        "Show archived",
+        "div",
+        { class: "qb-main" },
+        folderBanner,
+        h(
+          "div",
+          { class: "toolbar" },
+          h(
+            "label",
+            { class: "search", for: "qb-search" },
+            icon("search"),
+            search,
+          ),
+          classSelect,
+          topicSelect,
+          difficultySelect,
+          typeSelect,
+          usedSelect,
+          sortSelect,
+          h(
+            "label",
+            { class: "check", for: "qb-archived" },
+            archivedBox,
+            "Show archived",
+          ),
+          resetFiltersBtn,
+        ),
+        banner,
+        bulkbar,
+        h(
+          "div",
+          { class: "qb-layout" },
+          h("div", { class: "card list-card" }, table, status, pager),
+          preview,
+        ),
       ),
-      resetFiltersBtn,
-    ),
-    folderBar,
-    banner,
-    bulkbar,
-    h(
-      "div",
-      { class: "qb-layout" },
-      h("div", { class: "card list-card" }, table, status, pager),
-      preview,
     ),
   );
 
@@ -257,12 +316,17 @@ export function renderQuestionBank(container) {
       if (id !== state.requestId) return;
       state.items = res.items;
       state.total = res.total;
+      if (typeof res.all_count === "number") state.allCount = res.all_count;
+      if (typeof res.uncategorized_count === "number") {
+        state.uncategorizedCount = res.uncategorized_count;
+      }
       for (const q of res.items) state.byId.set(q.id, q);
       // The page shrank (for example after deleting the last question on it): go back one page.
       if (state.items.length === 0 && state.total > 0 && state.page > 1) {
         state.page = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
         return load();
       }
+      renderFolderBar();
       renderList();
     } catch (err) {
       if (id !== state.requestId || ignorable(err)) return;
@@ -314,24 +378,142 @@ export function renderQuestionBank(container) {
     }
   }
 
-  function renderFolderBar() {
-    if (topicCounts.length === 0) {
-      folderBar.hidden = true;
-      folderBar.replaceChildren();
+  function activeFolderObj() {
+    const t = state.filters.topic || "";
+    if (!t || t === "__none__") return null;
+    return topicCounts.find(
+      (x) => x.name.toLowerCase() === t.toLowerCase(),
+    ) || null;
+  }
+
+  function renderFolderBanner() {
+    const active = state.filters.topic || "";
+    if (!active) {
+      folderBanner.hidden = true;
+      folderBanner.replaceChildren();
       return;
     }
-    const makeChip = (folderValue, label, count) => {
+    if (active === "__none__") {
+      const n = state.uncategorizedCount ?? state.total;
+      folderBanner.replaceChildren(
+        h(
+          "div",
+          { class: "folder-banner-info" },
+          icon("inbox"),
+          h(
+            "div",
+            {},
+            h("strong", { class: "folder-banner-name" }, "Uncategorized"),
+            h(
+              "span",
+              { class: "hint" },
+              ` · ${n} question${n === 1 ? "" : "s"} not in any folder yet`,
+            ),
+          ),
+        ),
+        h(
+          "div",
+          { class: "folder-banner-actions" },
+          h(
+            "button",
+            {
+              class: "btn small ghost",
+              type: "button",
+              onclick: () => {
+                topicSelect.value = "";
+                setFilter("topic", "");
+              },
+            },
+            "Show all questions",
+          ),
+        ),
+      );
+      folderBanner.hidden = false;
+      return;
+    }
+    const obj = activeFolderObj();
+    const count = obj ? (obj.question_count ?? 0) : state.total;
+    const createExamBtn = h(
+      "button",
+      {
+        class: "btn small",
+        id: "qb-folder-create-exam",
+        type: "button",
+      },
+      "Create exam",
+    );
+    createExamBtn.addEventListener("click", () => createExamFromFolder(active));
+    const renameBtn = h(
+      "button",
+      {
+        class: "btn small ghost",
+        id: "qb-folder-rename",
+        type: "button",
+      },
+      "Rename",
+    );
+    renameBtn.addEventListener("click", () => {
+      if (obj) openRenameFolder(obj);
+    });
+    const deleteBtn = h(
+      "button",
+      {
+        class: "btn small ghost folder-delete-btn",
+        id: "qb-folder-delete",
+        type: "button",
+      },
+      icon("trash"),
+      "Delete",
+    );
+    deleteBtn.addEventListener("click", () => {
+      if (obj) openDeleteFolder(obj);
+    });
+
+    folderBanner.replaceChildren(
+      h(
+        "div",
+        { class: "folder-banner-info" },
+        icon("folder"),
+        h(
+          "div",
+          {},
+          h("strong", { class: "folder-banner-name" }, obj?.name || active),
+          h(
+            "span",
+            { class: "hint" },
+            ` · ${count} question${count === 1 ? "" : "s"}`,
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "folder-banner-actions" },
+        createExamBtn,
+        obj ? renameBtn : null,
+        obj ? deleteBtn : null,
+      ),
+    );
+    folderBanner.hidden = false;
+  }
+
+  function renderFolderBar() {
+    const makeItem = (folderValue, label, count, iconName, topicId = null) => {
+      const attrs = {
+        class: "folder-item folder-chip",
+        type: "button",
+        "data-folder": folderValue,
+        "aria-pressed": String((state.filters.topic || "") === folderValue),
+      };
+      if (topicId) attrs["data-topic-id"] = topicId;
       const btn = h(
         "button",
-        {
-          class: "folder-chip",
-          type: "button",
-          "data-folder": folderValue,
-          "aria-pressed": String(
-            (state.filters.topic || "") === folderValue,
-          ),
-        },
-        h("span", {}, label),
+        attrs,
+        h(
+          "span",
+          { class: "folder-item-label" },
+          icon(iconName),
+          h("span", { class: "folder-item-name" }, label),
+        ),
         count !== null && count !== undefined
           ? h("span", { class: "folder-chip-count" }, String(count))
           : null,
@@ -342,14 +524,185 @@ export function renderQuestionBank(container) {
       });
       return btn;
     };
-    folderBar.replaceChildren(
-      makeChip("", "All folders", null),
-      ...topicCounts.map((t) =>
-        makeChip(t.name, t.name, t.question_count ?? 0)
-      ),
-    );
-    folderBar.hidden = false;
+
+    const items = [
+      makeItem("", "All questions", state.allCount, "grid"),
+      makeItem("__none__", "Uncategorized", state.uncategorizedCount, "inbox"),
+    ];
+    if (topicCounts.length > 0) {
+      items.push(h("hr", { class: "folder-rail-sep" }));
+      for (const t of topicCounts) {
+        items.push(
+          makeItem(t.name, t.name, t.question_count ?? 0, "folder", t.id),
+        );
+      }
+    } else {
+      items.push(
+        h(
+          "p",
+          { class: "hint folder-rail-empty" },
+          "No folders yet. Press + New to organize your questions.",
+        ),
+      );
+    }
+    folderRailList.replaceChildren(...items);
     syncFilterVisuals();
+    renderFolderBanner();
+  }
+
+  async function refreshTopics() {
+    try {
+      const topics = await questionBank.topics();
+      topicCounts = topics;
+      topicNames = topics.map((t) => t.name);
+      topicSelect.replaceChildren(
+        h("option", { value: "" }, "All folders"),
+        h("option", { value: "__none__" }, "Uncategorized"),
+        ...topics.map((t) =>
+          h(
+            "option",
+            { value: t.name },
+            `${t.name} (${t.question_count || 0})`,
+          )
+        ),
+      );
+      topicSelect.value = state.filters.topic || "";
+      renderFolderBar();
+    } catch {
+      /* filters still work without suggestions */
+    }
+  }
+
+  newFolderBtn.addEventListener("click", async () => {
+    const created = await folderNameDialog({
+      title: "New folder",
+      message: "Create a folder to group questions by topic, chapter, or term.",
+      confirmLabel: "Create folder",
+      onSubmit: (name) => questionBank.createTopic(name),
+    });
+    if (!created) return;
+    await refreshTopics();
+    const name = created.name || created;
+    toast(
+      created.created === false
+        ? `Folder "${name}" already exists.`
+        : `Folder "${name}" created.`,
+    );
+    topicSelect.value = name;
+    setFilter("topic", name);
+  });
+
+  async function openRenameFolder(folder) {
+    const renamed = await folderNameDialog({
+      title: `Rename "${folder.name}"`,
+      message:
+        "All of your questions in this folder will stay inside it. Typing an existing folder name merges them together.",
+      initialValue: folder.name,
+      confirmLabel: "Save name",
+      onSubmit: (name) => questionBank.renameTopic(folder.id, name),
+    });
+    if (!renamed) return;
+    const nextName = renamed.name || folder.name;
+    state.filters.topic = nextName;
+    await refreshTopics();
+    topicSelect.value = nextName;
+    await load();
+    toast(
+      renamed.merged
+        ? `Folder merged into "${nextName}".`
+        : `Folder renamed to "${nextName}".`,
+    );
+  }
+
+  async function openDeleteFolder(folder) {
+    const ok = await confirmDialog({
+      title: `Delete folder "${folder.name}"?`,
+      message:
+        "Questions inside will NOT be deleted — they will stay safe in your question bank under Uncategorized.",
+      confirmLabel: "Delete folder",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await questionBank.deleteTopic(folder.id);
+      const moved = res?.uncategorized ?? 0;
+      toast(
+        moved > 0
+          ? `Folder "${folder.name}" deleted. ${moved} question${
+            moved === 1 ? "" : "s"
+          } moved to Uncategorized.`
+          : `Folder "${folder.name}" deleted.`,
+      );
+      state.filters.topic = "";
+      topicSelect.value = "";
+      state.page = 1;
+      await refreshTopics();
+      await load();
+    } catch (err) {
+      if (!ignorable(err)) toast(errorText(err), "error");
+    }
+  }
+
+  async function createExamFromFolder(folderName) {
+    const btn = folderBanner.querySelector("#qb-folder-create-exam");
+    if (btn) btn.disabled = true;
+    try {
+      const allQs = [];
+      const first = await questionBank.list({
+        topic: folderName,
+        archived: false,
+        page: 1,
+        page_size: 100,
+      });
+      allQs.push(...first.items);
+      const totalPages = Math.min(2, Math.ceil(first.total / 100));
+      for (let p = 2; p <= totalPages; p++) {
+        const next = await questionBank.list({
+          topic: folderName,
+          archived: false,
+          page: p,
+          page_size: 100,
+        });
+        allQs.push(...next.items);
+        if (next.items.length < 100) break;
+      }
+      if (allQs.length === 0) {
+        toast(
+          `Folder "${folderName}" has no active questions yet. Add or move questions into it first.`,
+          "warn",
+        );
+        return;
+      }
+      const capped = allQs.slice(0, 200);
+      if (first.total > 200) {
+        toast(
+          `Loaded the first 200 questions from "${folderName}" (exam limit is 200).`,
+          "warn",
+        );
+      }
+      const payload = {
+        folder: folderName,
+        questions: capped.map((q) => ({
+          id: q.id,
+          body: q.body ?? "Question",
+          type: q.type ?? "multiple_choice",
+          weight: q.default_weight ?? q.weight ?? 1,
+        })),
+      };
+      try {
+        sessionStorage.setItem(
+          DRAFT_EXAM_QUESTIONS_KEY,
+          JSON.stringify(payload),
+        );
+      } catch {
+        /* ignore storage errors */
+      }
+      location.hash = "#/exams/new";
+    } catch (err) {
+      if (!ignorable(err)) toast(errorText(err), "error");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function renderList() {
@@ -370,26 +723,57 @@ export function renderQuestionBank(container) {
     tbody.replaceChildren(...state.items.map(row));
     status.className = "list-status";
     if (state.items.length === 0) {
-      const clear = filtered
-        ? h(
-          "button",
-          { class: "btn small ghost", type: "button" },
-          "Clear filters",
-        )
-        : null;
-      if (clear) clear.addEventListener("click", clearFilters);
-      status.replaceChildren(
-        h(
-          "span",
-          {},
-          filtered
-            ? "No questions match these filters."
-            : state.filters.archived
-            ? "No archived questions."
-            : "No questions yet.",
-        ),
-        clear,
+      const onlyFolderFilter = Boolean(
+        state.filters.topic &&
+          state.filters.topic !== "__none__" &&
+          !state.filters.q &&
+          !state.filters.class_label &&
+          !state.filters.difficulty &&
+          !state.filters.type &&
+          !state.filters.used &&
+          !state.filters.archived,
       );
+      if (onlyFolderFilter) {
+        const addHere = h(
+          "a",
+          { class: "btn small", href: "#/questions/new" },
+          icon("plus"),
+          "Add question here",
+        );
+        addHere.addEventListener("click", carryActiveFolder);
+        const importHere = h(
+          "a",
+          { class: "btn small ghost", href: "#/questions/import" },
+          "Import here",
+        );
+        importHere.addEventListener("click", carryActiveFolder);
+        status.replaceChildren(
+          h("span", {}, `Folder "${state.filters.topic}" is empty.`),
+          addHere,
+          importHere,
+        );
+      } else {
+        const clear = filtered
+          ? h(
+            "button",
+            { class: "btn small ghost", type: "button" },
+            "Clear filters",
+          )
+          : null;
+        if (clear) clear.addEventListener("click", clearFilters);
+        status.replaceChildren(
+          h(
+            "span",
+            {},
+            filtered
+              ? "No questions match these filters."
+              : state.filters.archived
+              ? "No archived questions."
+              : "No questions yet.",
+          ),
+          clear,
+        );
+      }
     } else {
       status.replaceChildren();
     }
@@ -560,6 +944,8 @@ export function renderQuestionBank(container) {
   function setFilter(key, value) {
     state.filters[key] = value;
     state.page = 1;
+    syncFilterVisuals();
+    renderFolderBanner();
     load();
   }
   const searchLater = debounce(() => setFilter("q", search.value.trim()), 300);
@@ -612,6 +998,8 @@ export function renderQuestionBank(container) {
     typeSelect.value = "";
     usedSelect.value = "";
     state.page = 1;
+    syncFilterVisuals();
+    renderFolderBanner();
     load();
   }
 
@@ -714,6 +1102,7 @@ export function renderQuestionBank(container) {
       toast("Question archived. Show archived questions to restore it.");
       closePreview();
       load();
+      refreshTopics();
       loadDuplicates();
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "error");
@@ -725,6 +1114,7 @@ export function renderQuestionBank(container) {
       toast("Question restored.");
       closePreview();
       load();
+      refreshTopics();
       loadDuplicates();
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "error");
@@ -752,6 +1142,7 @@ export function renderQuestionBank(container) {
       );
       closePreview();
       load();
+      refreshTopics();
       loadDuplicates();
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "error");
@@ -980,6 +1371,7 @@ export function renderQuestionBank(container) {
       await runBulk(ids, { archived });
       clearSelection();
       await load();
+      refreshTopics();
       loadDuplicates();
     } catch (err) {
       if (ignorable(err)) return;
@@ -1061,6 +1453,7 @@ export function renderQuestionBank(container) {
       if (!applied) return; // closed without applying: the form is gone, the ticks are still there
       clearSelection();
       load();
+      refreshTopics();
     });
   }
 
@@ -1086,22 +1479,7 @@ export function renderQuestionBank(container) {
       );
       clearSelection();
       await load();
-      questionBank.topics().then((topics) => {
-        topicCounts = topics;
-        topicNames = topics.map((t) => t.name);
-        topicSelect.replaceChildren(
-          h("option", { value: "" }, "All topics"),
-          ...topics.map((t) =>
-            h(
-              "option",
-              { value: t.name },
-              `${t.name} (${t.question_count || 0})`,
-            )
-          ),
-        );
-        topicSelect.value = state.filters.topic || "";
-        renderFolderBar();
-      }).catch(() => {});
+      await refreshTopics();
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "bad");
     }
@@ -1110,16 +1488,7 @@ export function renderQuestionBank(container) {
   // ---------- start ----------
   load();
   loadDuplicates();
-  questionBank.topics().then((topics) => {
-    topicCounts = topics;
-    topicNames = topics.map((t) => t.name);
-    for (const t of topics) {
-      topicSelect.append(
-        h("option", { value: t.name }, `${t.name} (${t.question_count})`),
-      );
-    }
-    renderFolderBar();
-  }).catch(() => {/* the filters still work without the suggestions */});
+  refreshTopics();
   questionBank.classLabels().then((labels) => {
     for (const l of labels) {
       classSelect.append(h("option", { value: l.label }, l.label));

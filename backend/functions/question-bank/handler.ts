@@ -34,6 +34,9 @@ const ACTIONS = [
   "check_duplicates",
   "duplicate_groups",
   "topics",
+  "topic_create",
+  "topic_rename",
+  "topic_delete",
   "class_labels",
   "passages",
   "passage_get",
@@ -145,6 +148,31 @@ export function createHandler(getDb: () => Db) {
       case "topics":
         return {
           topics: await callRpc(db, "list_topics", { p_actor: me.userId }),
+        };
+
+      case "topic_create":
+        return {
+          topic: await callRpc(db, "create_topic", {
+            p_name: asPlain(b.name, "Folder name", { min: 1, max: 120 }),
+            p_actor: me.userId,
+          }),
+        };
+
+      case "topic_rename":
+        return {
+          topic: await callRpc(db, "rename_topic", {
+            p_id: asUuid(b.id, "id"),
+            p_name: asPlain(b.name, "Folder name", { min: 1, max: 120 }),
+            p_actor: me.userId,
+          }),
+        };
+
+      case "topic_delete":
+        return {
+          result: await callRpc(db, "delete_topic", {
+            p_id: asUuid(b.id, "id"),
+            p_actor: me.userId,
+          }),
         };
 
       case "class_labels":

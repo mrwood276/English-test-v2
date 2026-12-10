@@ -1,5 +1,27 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued 3) — Full Folder System Rework (DB + Edge + Question Bank + Editor + Import + Exam Editor)
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Database & Edge Function (APPLIED & DEPLOYED LIVE via Supabase MCP):**
+  1. `supabase/migrations/20261210100000_folder_management.sql` (live ledger `20261210070557`) + rolled-back SQL test `supabase/tests/folder_management_test.sql`:
+     - `public.create_topic(p_name, p_actor)`: creates empty folders with case-insensitive idempotency, reserved-name guard (`__none__`), and `topic.create` audit entry.
+     - `public.rename_topic(p_id, p_name, p_actor)`: renames or merges into existing folder; enforces DEC-041 multi-teacher isolation (scoped move of caller's own questions if another staff member also uses that folder).
+     - `public.delete_topic(p_id, p_actor)`: removes folder safely without deleting any questions (moves questions to Uncategorized / `topic_id = null`; teacher delete only uncategorizes own questions and removes row only if unused).
+     - `public.list_questions(p, p_actor)`: adds `topic = '__none__'` Uncategorized filter plus additive `uncategorized_count` and `all_count` counts.
+     - All functions `service_role`-only (`revoke execute ... from public, anon, authenticated`).
+  2. `backend/functions/question-bank/handler.ts` (deployed live **v11 ACTIVE**, `verify_jwt: false`): wired `topic_create`, `topic_rename`, `topic_delete` actions with validation and `p_actor` forwarding; added unit tests in `backend/tests/question_bank.test.ts` (backend **185 passed**).
+- **Frontend Rework (`questionBank.js`, `folderDialog.js`, `questionEditor.js`, `questionImport.js`, `examEditor.js`, `api/questionBank.js`, `icons.js`, `questions.css`):**
+  1. **Folder Explorer Sidebar in Question Bank**: Google Drive-style left sidebar (`.folder-rail`) with `+ New` folder button, `All questions`, `Uncategorized`, and all folders (including empty `0`-question folders) with live counts; collapses into clean horizontal pills on `<= 900px` mobile.
+  2. **Active Folder Context Banner (`#qb-folder-banner`)**: shows active folder name + count with direct **`Create exam`** (1-click loads all questions in the folder up to 200 into `#/exams/new`), **`Rename`**, and **`Delete`** buttons; empty folders show direct `+ Add question here` & `Import here` CTAs.
+  3. **Auto-carry folder context (`ACTIVE_FOLDER_KEY`)**: clicking `+ Add question` or `Import` while inside a folder pre-fills the folder in Question Editor (`#q-topic` + `#q-folder-pill`) and Question Import (`#imp-default-topic` + `#imp-folder-pill`).
+  4. **Visual Folder Chips in Exam Editor**: added clickable folder chips (`#ee-folder-bar` in *Pick questions by hand* and `#ee-auto-folder-chips` in *Draw by filter*), synced with `#ee-picker-folder` / `filterTopic`, and upgraded 3-column Question Bank preview layout to hide secondary columns already shown in the preview pane.
+- **Verification:**
+  - Live SQL dry-run passed (`FOLDER MANAGEMENT TESTS PASSED`), migration applied live (`20261210070557`), `question-bank` v11 ACTIVE, Security Advisor **0 ERROR**, live fingerprint intact (40 questions / 0 archived, 0 exams, 0 sessions, 3 profiles, 7 backups, 14 topics, **89** public functions).
+  - `deno fmt --check` & `deno lint` clean (106 files); backend **185 passed**; frontend unit **44 passed**.
+  - All **14 Playwright E2E suites (884 checks)** PASS (`question_bank_e2e.py` **178**, `exams_e2e.py` **106**, `backups_e2e.py` **42**, plus all 11 other suites); **`a11y_check.py`** 0 serious/critical violations.
+  - Visual audit across 4 desktop (`1440×900`) and mobile (`390×844`) captures verified 0 horizontal overflow and crisp 3-column preview fit.
+
 ## 2026-12-10 (continued 2) — Question Bank & Exam Editor Workflow Polish
 - Agent: Google Antigravity.
 - Branch: `ai-development`.

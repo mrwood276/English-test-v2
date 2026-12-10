@@ -26,33 +26,80 @@
 .chip-select:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
 .reset-filters-btn { color: var(--pen); border-color: #bfd0f7; }
 
-/* ---------- 1-click folder chips bar (Question Bank) ---------- */
-.folder-bar {
-  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
-  margin-bottom: 14px;
+/* ---------- Folder Explorer Sidebar & Active Folder Banner ---------- */
+.qb-explorer {
+  display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start;
 }
-.folder-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 36px; padding: 0 13px; border-radius: 999px;
-  border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
-  font-size: 13.5px; font-weight: 600; cursor: pointer;
-  box-shadow: var(--shadow-xs);
-  transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform 100ms ease;
+.qb-main { min-width: 0; }
+.folder-rail {
+  padding: 14px 12px !important; position: sticky; top: 20px; box-shadow: var(--shadow-xs);
+  max-height: calc(100vh - 40px); overflow-y: auto;
 }
-.folder-chip:hover { border-color: var(--line-strong); background: #fcfdff; }
-.folder-chip:active { transform: translateY(1px); }
-.folder-chip.on {
-  border-color: var(--pen); background: var(--pen); color: #fff;
-  box-shadow: 0 2px 8px rgba(36, 87, 214, 0.22);
+.folder-rail-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 2px 4px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line);
 }
+.folder-rail-title { font-size: 13px; font-weight: 700; color: var(--ink-2); letter-spacing: 0.01em; }
+.folder-new-btn { min-height: 30px !important; padding: 0 10px !important; font-size: 12.5px !important; }
+.folder-rail-list { display: flex; flex-direction: column; gap: 3px; }
+.folder-rail-sep { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.folder-rail-empty { margin: 8px 6px 2px; font-size: 12.5px; line-height: 1.45; }
+.folder-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 36px; padding: 6px 9px; border-radius: 9px; border: 1px solid transparent;
+  background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 550;
+  text-align: left; cursor: pointer;
+  transition: background var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+.folder-item:hover { background: var(--paper); color: var(--ink); }
+.folder-item.on {
+  background: var(--pen-tint); border-color: #bfd0f7; color: var(--pen); font-weight: 650;
+}
+.folder-item-label { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.folder-item-label .icon { flex: none; color: var(--ink-2); }
+.folder-item.on .folder-item-label .icon { color: var(--pen); }
+.folder-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-chip-count {
-  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: var(--paper-2); color: var(--ink-2);
   font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.folder-chip.on .folder-chip-count {
-  background: rgba(255, 255, 255, 0.22); color: #fff;
+.folder-item.on .folder-chip-count { background: var(--pen); color: #fff; }
+.folder-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap;
+  background: var(--card); border: 1.5px solid var(--line); border-left: 3.5px solid var(--pen);
+  border-radius: var(--radius-m); padding: 11px 15px; margin-bottom: 14px; box-shadow: var(--shadow-xs);
+}
+.folder-banner-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.folder-banner-info .icon { flex: none; color: var(--pen); }
+.folder-banner-name { font-size: 15px; font-weight: 700; color: var(--ink); }
+.folder-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.folder-delete-btn { color: var(--red); border-color: #f2c3c9; }
+.folder-delete-btn:hover:not(:disabled) { background: var(--red-tint); border-color: var(--red); color: #7a1626; }
+.folder-bar {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ee-folder-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 11px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out);
+}
+.ee-folder-chip:hover { border-color: var(--line-strong); background: var(--paper); }
+.ee-folder-chip.on {
+  border-color: var(--pen); background: var(--pen); color: #fff;
+  box-shadow: 0 2px 8px rgba(36, 87, 214, 0.2);
+}
+.ee-folder-chip.on .folder-chip-count { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.folder-context-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px; background: var(--pen-tint);
+  border: 1px solid #bfd0f7; color: var(--pen); font-size: 13px; font-weight: 600;
+  margin-bottom: 12px;
 }
 .check { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 550; padding: 0 6px; min-height: 40px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--pen); cursor: pointer; }
@@ -79,9 +126,13 @@
 .dup-group li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; }
 .dup-group li .hint { white-space: nowrap; }
 
-.qb-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.qb-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 /* When no question preview is open, let the list span the full container width so left/right edges align. */
 .qb-layout:has(> .preview[hidden]) { grid-template-columns: minmax(0, 1fr); }
+/* When the preview pane is open beside the folder rail, hide secondary columns already shown in the preview so Question titles stay wide and readable. */
+.qb-layout:has(> .preview:not([hidden])) .col-class,
+.qb-layout:has(> .preview:not([hidden])) .col-media,
+.qb-layout:has(> .preview:not([hidden])) .col-used { display: none; }
 .qb-layout .card { max-width: none; padding: 0; }
 .list-card { overflow: hidden; box-shadow: var(--shadow-xs); }
 .qtable { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -193,9 +244,19 @@
 .toast.error, .toast.bad { background: #7a1626; }
 .toast.warn { background: #6b5400; }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .qb-layout { grid-template-columns: 1fr; }
   .preview { position: static; }
+}
+@media (max-width: 900px) {
+  .qb-explorer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .folder-rail { position: static; max-height: none; overflow: visible; }
+  .folder-rail-list { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .folder-rail-sep { display: none; }
+  .folder-item {
+    width: auto; max-width: 100%; min-height: 34px; padding: 4px 10px;
+    border-radius: 999px; border-color: var(--line); background: var(--card);
+  }
   .col-class, .col-media { display: none; }
 }
 @media (max-width: 640px) {

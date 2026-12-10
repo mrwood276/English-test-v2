@@ -503,17 +503,85 @@ with sync_playwright() as pw:
     check("a phone can start over", page.is_hidden(".bulkbar"))
     page.set_viewport_size({"width": 1280, "height": 900})
 
-    # --- 1-click folder chips, active filter highlight + Reset filters, and Create exam handoff
+    # --- Folder Explorer sidebar: All questions, Uncategorized, + New / Rename / Delete, auto-carry, Create exam
     page.wait_for_selector("#qb-folder-bar:not([hidden]) .folder-chip")
     folder_chips = page.query_selector_all("#qb-folder-bar .folder-chip")
-    check("folder chips bar lists All folders plus each topic", len(folder_chips) >= 2, str(len(folder_chips)))
-    second_chip = folder_chips[1]
-    second_chip_topic = second_chip.get_attribute("data-folder") or ""
-    second_chip.click()
-    page.wait_for_function(f"document.querySelector('#qb-topic').value === {second_chip_topic!r}")
-    check("clicking a folder chip filters by that topic and highlights the filter",
+    check("folder sidebar lists All questions, Uncategorized, plus each folder", len(folder_chips) >= 3, str(len(folder_chips)))
+    real_folder_chip = page.query_selector("#qb-folder-bar .folder-chip[data-topic-id]")
+    check("real folders appear in the sidebar with topic ids", real_folder_chip is not None)
+    real_folder_name = real_folder_chip.get_attribute("data-folder") or ""
+    real_folder_chip.click()
+    page.wait_for_function(f"document.querySelector('#qb-topic').value === {real_folder_name!r}")
+    check("clicking a folder in the sidebar filters by that folder and shows its action banner",
           page.eval_on_selector("#qb-topic", "e => e.classList.contains('active')")
-          and page.is_visible("#qb-reset-filters"))
+          and page.is_visible("#qb-reset-filters")
+          and page.is_visible("#qb-folder-banner")
+          and real_folder_name in page.inner_text("#qb-folder-banner"))
+
+    # 1-click Create exam directly from the active folder banner
+    page.click("#qb-folder-create-exam")
+    page.wait_for_selector("#ee-title")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length >= 1")
+    check("Create exam from folder banner pre-populates the Exam Editor with that folder's questions",
+          len(page.query_selector_all(".chosen-item")) >= 1)
+    def accept_leave_folder(d):
+        d.accept()
+        page.remove_listener("dialog", accept_leave_folder)
+    page.on("dialog", accept_leave_folder)
+    page.goto(BASE + "#/questions"); page.wait_for_selector(".qtable")
+
+    # + New folder creates an empty folder, switches into it, and carries folder into + Add question & Import
+    page.click("#qb-new-folder")
+    page.wait_for_selector("dialog.folder-name-dialog[open]")
+    page.fill("#fn-folder-input", "Grammar Review")
+    page.click("#fn-submit")
+    page.wait_for_selector("#qb-folder-banner:has-text('Grammar Review')")
+    check("creating a new empty folder selects it and shows the empty-folder state",
+          "Grammar Review" in page.inner_text(".list-status"))
+
+    # Auto-carry active folder to + Add question
+    page.click(".head-actions a[href='#/questions/new']")
+    page.wait_for_selector("#q-topic")
+    check("Add question from inside a folder pre-fills the Folder field and shows context pill",
+          page.input_value("#q-topic") == "Grammar Review" and page.is_visible("#q-folder-pill"))
+    page.goto(BASE + "#/questions"); page.wait_for_selector("#qb-folder-bar .folder-chip[data-folder='Grammar Review']")
+
+    # Auto-carry active folder to Import
+    page.click("#qb-folder-bar .folder-chip[data-folder='Grammar Review']")
+    page.wait_for_selector("#qb-folder-banner:has-text('Grammar Review')")
+    page.click(".head-actions a[href='#/questions/import']")
+    page.wait_for_selector("#imp-folder-pill")
+    check("Import from inside a folder pre-fills the default folder and shows context pill",
+          page.eval_on_selector("#imp-default-topic", "e => e.value") == "Grammar Review"
+          and "Grammar Review" in page.inner_text("#imp-folder-pill"))
+    page.goto(BASE + "#/questions"); page.wait_for_selector("#qb-folder-bar .folder-chip[data-folder='Grammar Review']")
+
+    # Rename folder updates the sidebar and banner
+    page.click("#qb-folder-bar .folder-chip[data-folder='Grammar Review']")
+    page.wait_for_selector("#qb-folder-rename")
+    page.click("#qb-folder-rename")
+    page.wait_for_selector("dialog.folder-name-dialog[open]")
+    page.fill("#fn-folder-input", "Grammar Core")
+    page.click("#fn-submit")
+    page.wait_for_selector("#qb-folder-banner:has-text('Grammar Core')")
+    check("renaming a folder updates the sidebar and active banner",
+          page.query_selector("#qb-folder-bar .folder-chip[data-folder='Grammar Core']") is not None)
+
+    # Delete folder removes it cleanly without losing questions
+    page.click("#qb-folder-delete")
+    page.wait_for_selector("dialog[open]")
+    check("deleting a folder reassures that questions move to Uncategorized",
+          "Uncategorized" in page.inner_text("dialog[open]"))
+    page.click("dialog[open] button:has-text('Delete folder')")
+    page.wait_for_function("document.querySelector(\"#qb-folder-bar .folder-chip[data-folder='Grammar Core']\") === null")
+    check("deleted folder is removed from the sidebar and view resets to All questions",
+          page.input_value("#qb-topic") == "")
+
+    # Uncategorized filter works cleanly and Reset filters clears it
+    page.click("#qb-folder-bar .folder-chip[data-folder='__none__']")
+    page.wait_for_function("document.querySelector('#qb-topic').value === '__none__'")
+    check("Uncategorized sidebar item filters by __none__ and shows Reset filters",
+          page.is_visible("#qb-reset-filters") and "Uncategorized" in page.inner_text("#qb-folder-banner"))
     page.click("#qb-reset-filters")
     page.wait_for_function("document.querySelector('#qb-topic').value === ''")
     check("Reset filters clears active filters and hides itself", page.is_hidden("#qb-reset-filters"))

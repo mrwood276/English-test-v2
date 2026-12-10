@@ -327,9 +327,37 @@ export function renderExamEditor(container, _ctx, match) {
     },
     "+ Add all in folder",
   );
+  const pickerFolderBar = h("div", {
+    class: "folder-bar",
+    id: "ee-folder-bar",
+    role: "navigation",
+    "aria-label": "Filter bank by folder",
+    hidden: true,
+  });
+  const autoFolderBar = h("div", {
+    class: "folder-bar",
+    id: "ee-auto-folder-chips",
+    role: "navigation",
+    "aria-label": "Pick a folder",
+    hidden: true,
+  });
+  function syncExamFolderChips() {
+    for (const btn of pickerFolderBar.querySelectorAll(".ee-folder-chip")) {
+      const on = (btn.dataset.folder || "") === (pickerFolder.value || "");
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+    const autoTopic = (filterTopic.value || "").trim().toLowerCase();
+    for (const btn of autoFolderBar.querySelectorAll(".ee-folder-chip")) {
+      const on = (btn.dataset.folder || "").toLowerCase() === autoTopic;
+      btn.classList.toggle("on", on);
+      btn.setAttribute("aria-pressed", String(on));
+    }
+  }
   for (const sel of [pickerFolder, pickerClass, pickerDiff]) {
     sel.addEventListener("change", () => {
       sel.classList.toggle("active", Boolean(sel.value));
+      syncExamFolderChips();
       searchBank();
     });
   }
@@ -1115,6 +1143,7 @@ export function renderExamEditor(container, _ctx, match) {
       difficulty: filterDifficulty.value,
     };
     markDirty();
+    syncExamFolderChips();
     refreshPoolCount();
   }, 250);
 
@@ -1533,6 +1562,7 @@ export function renderExamEditor(container, _ctx, match) {
     syncSelection();
     syncTemplate();
     renderChosen();
+    syncExamFolderChips();
     checkCode();
     refreshPoolCount();
   }
@@ -1561,6 +1591,7 @@ export function renderExamEditor(container, _ctx, match) {
       "div",
       { class: "picker-filters" },
       h("span", { class: "lbl" }, "Question bank"),
+      pickerFolderBar,
       h(
         "div",
         { class: "picker-head row-flex" },
@@ -1587,6 +1618,7 @@ export function renderExamEditor(container, _ctx, match) {
   const autoWrap = h(
     "div",
     { class: "stack", hidden: true },
+    autoFolderBar,
     h(
       "div",
       { class: "form-row three" },
@@ -1825,13 +1857,21 @@ export function renderExamEditor(container, _ctx, match) {
       if (!ignorable(err)) toast(errorText(err), "bad");
     });
   } else {
-    // Handoff from Question Bank's "Create exam" bulk action
+    // Handoff from Question Bank's "Create exam" bulk or folder action
     try {
       const raw = sessionStorage.getItem(DRAFT_EXAM_QUESTIONS_KEY);
       if (raw) {
         sessionStorage.removeItem(DRAFT_EXAM_QUESTIONS_KEY);
-        const handed = JSON.parse(raw);
-        if (Array.isArray(handed) && handed.length > 0) {
+        const parsed = JSON.parse(raw);
+        const handed = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.questions)
+          ? parsed.questions
+          : [];
+        const fromFolder = !Array.isArray(parsed) && parsed?.folder
+          ? parsed.folder
+          : "";
+        if (handed.length > 0) {
           state.questions = handed.slice(0, EXAM_MAX).map((q) => ({
             id: q.id,
             body: q.body ?? "Question",
@@ -1840,9 +1880,13 @@ export function renderExamEditor(container, _ctx, match) {
           }));
           markDirty();
           toast(
-            `${state.questions.length} question${
-              state.questions.length === 1 ? "" : "s"
-            } loaded into your new exam.`,
+            fromFolder
+              ? `${state.questions.length} question${
+                state.questions.length === 1 ? "" : "s"
+              } from "${fromFolder}" loaded into your new exam.`
+              : `${state.questions.length} question${
+                state.questions.length === 1 ? "" : "s"
+              } loaded into your new exam.`,
           );
         }
       }
@@ -1853,6 +1897,57 @@ export function renderExamEditor(container, _ctx, match) {
     searchBank();
   }
   questionBank.topics().then((topics) => {
+    const makePickerChip = (folderValue, label, count) => {
+      const btn = h(
+        "button",
+        {
+          class: "ee-folder-chip",
+          type: "button",
+          "data-folder": folderValue,
+          "aria-pressed": "false",
+        },
+        folderValue ? icon("folder") : null,
+        h("span", {}, label),
+        count !== null && count !== undefined
+          ? h("span", { class: "folder-chip-count" }, String(count))
+          : null,
+      );
+      btn.addEventListener("click", () => {
+        pickerFolder.value = folderValue;
+        pickerFolder.classList.toggle("active", Boolean(folderValue));
+        syncExamFolderChips();
+        searchBank();
+      });
+      return btn;
+    };
+    const makeAutoChip = (folderValue, label, count) => {
+      const btn = h(
+        "button",
+        {
+          class: "ee-folder-chip",
+          type: "button",
+          "data-folder": folderValue,
+          "aria-pressed": "false",
+        },
+        folderValue ? icon("folder") : null,
+        h("span", {}, label),
+        count !== null && count !== undefined
+          ? h("span", { class: "folder-chip-count" }, String(count))
+          : null,
+      );
+      btn.addEventListener("click", () => {
+        filterTopic.value = folderValue;
+        state.auto_filter = {
+          class_label: filterClass.value.trim(),
+          topic: folderValue,
+          difficulty: filterDifficulty.value,
+        };
+        markDirty();
+        syncExamFolderChips();
+        refreshPoolCount();
+      });
+      return btn;
+    };
     for (const t of topics) {
       pickerFolder.append(
         h(
@@ -1862,6 +1957,23 @@ export function renderExamEditor(container, _ctx, match) {
         ),
       );
       filterTopicList.append(h("option", { value: t.name }));
+    }
+    if (topics.length > 0) {
+      pickerFolderBar.replaceChildren(
+        makePickerChip("", "All folders", null),
+        ...topics.map((t) =>
+          makePickerChip(t.name, t.name, t.question_count ?? 0)
+        ),
+      );
+      pickerFolderBar.hidden = false;
+      autoFolderBar.replaceChildren(
+        makeAutoChip("", "Any folder", null),
+        ...topics.map((t) =>
+          makeAutoChip(t.name, t.name, t.question_count ?? 0)
+        ),
+      );
+      autoFolderBar.hidden = false;
+      syncExamFolderChips();
     }
   }).catch(() => {});
   questionBank.classLabels().then((labels) => {

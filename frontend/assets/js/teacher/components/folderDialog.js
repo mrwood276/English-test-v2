@@ -117,3 +117,124 @@ export function folderDialog({ count, folders = [] }) {
     selectEl.focus();
   });
 }
+
+/**
+ * Dialog to create a new folder or rename an existing folder.
+ * Resolves with the trimmed folder name, or null if cancelled.
+ */
+export function folderNameDialog({
+  title = "New folder",
+  message =
+    "Give this folder a short, clear name (for example Narrative Text or Chapter 1).",
+  initialValue = "",
+  confirmLabel = "Create folder",
+  onSubmit = null,
+}) {
+  return new Promise((resolve) => {
+    let resolved = false;
+    const dialog = h("dialog", { class: "dialog folder-name-dialog" });
+    const input = h("input", {
+      class: "inp",
+      id: "fn-folder-input",
+      type: "text",
+      maxlength: "120",
+      value: initialValue,
+      placeholder: "e.g. Narrative Text, Mid-Term Prep",
+      autocomplete: "off",
+    });
+    const errorMsg = h("p", { class: "field-error", hidden: true });
+    const cancelBtn = h(
+      "button",
+      { class: "btn ghost", type: "button" },
+      "Cancel",
+    );
+    const submitBtn = h(
+      "button",
+      { class: "btn", type: "submit", id: "fn-submit" },
+      confirmLabel,
+    );
+
+    const finish = (result) => {
+      if (resolved) return;
+      resolved = true;
+      try {
+        dialog.close();
+      } catch (_) {
+        // already closed
+      }
+      dialog.remove();
+      resolve(result);
+    };
+
+    const form = h(
+      "form",
+      {},
+      h("h2", {}, title),
+      h("p", {}, message),
+      h(
+        "div",
+        {
+          class: "stack",
+          style: "display: grid; gap: 8px; margin-bottom: 18px;",
+        },
+        h("label", { class: "lbl", for: "fn-folder-input" }, "Folder name"),
+        input,
+        errorMsg,
+      ),
+      h("div", { class: "dialog-actions" }, cancelBtn, submitBtn),
+    );
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = input.value.replace(/\s+/g, " ").trim();
+      if (!name) {
+        errorMsg.textContent = "Please enter a folder name.";
+        errorMsg.hidden = false;
+        input.focus();
+        return;
+      }
+      if (/[<>]/.test(name)) {
+        errorMsg.textContent = "Folder name cannot contain < or >.";
+        errorMsg.hidden = false;
+        input.focus();
+        return;
+      }
+      if (name.toLowerCase() === "__none__") {
+        errorMsg.textContent = "That folder name is reserved.";
+        errorMsg.hidden = false;
+        input.focus();
+        return;
+      }
+      if (!onSubmit) {
+        finish(name);
+        return;
+      }
+      submitBtn.disabled = true;
+      cancelBtn.disabled = true;
+      errorMsg.hidden = true;
+      try {
+        const res = await onSubmit(name);
+        finish(res ?? name);
+      } catch (err) {
+        errorMsg.textContent = err?.message ||
+          "Could not save folder. Please try again.";
+        errorMsg.hidden = false;
+        submitBtn.disabled = false;
+        cancelBtn.disabled = false;
+        input.focus();
+      }
+    });
+
+    cancelBtn.addEventListener("click", () => finish(null));
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      finish(null);
+    });
+
+    dialog.append(form);
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+    if (initialValue) input.select();
+  });
+}
