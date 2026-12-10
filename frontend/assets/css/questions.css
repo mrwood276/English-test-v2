@@ -32,8 +32,8 @@
 }
 .qb-main { min-width: 0; }
 .folder-rail {
-  padding: 14px 12px !important; position: sticky; top: 20px; box-shadow: var(--shadow-xs);
-  max-height: calc(100vh - 40px); overflow-y: auto;
+  padding: 14px 12px !important; position: sticky; top: 72px; box-shadow: var(--shadow-xs);
+  max-height: calc(100vh - 92px); overflow-y: auto;
 }
 .folder-rail-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -201,7 +201,7 @@
 .bulk-total { font-weight: 700; margin-bottom: 0 !important; }
 
 /* ---------- Preview ---------- */
-.preview { padding: 18px 20px !important; position: sticky; top: 18px; box-shadow: var(--shadow-sm); }
+.preview { padding: 18px 20px !important; position: sticky; top: 72px; box-shadow: var(--shadow-sm); }
 .preview-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line);
@@ -405,7 +405,7 @@
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .exam-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .exam-editor-grid > div > .sec { margin-bottom: 14px; }
-.exam-editor-side { position: sticky; top: 20px; }
+.exam-editor-side { position: sticky; top: 72px; }
 .exam-editor-grid h5 { font-size: 15px; margin-bottom: 10px; }
 .exam-editor-grid .field { margin-bottom: 0; }
 .form-row.three > .field { flex: 1; min-width: 120px; }
