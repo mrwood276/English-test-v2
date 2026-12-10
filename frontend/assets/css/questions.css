@@ -22,7 +22,38 @@
   transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
 }
 .chip-select:hover:not(:disabled) { border-color: var(--line-strong); background: #fcfdff; }
+.chip-select.active { border-color: var(--pen); background: var(--pen-tint); color: var(--pen); font-weight: 650; }
 .chip-select:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+.reset-filters-btn { color: var(--pen); border-color: #bfd0f7; }
+
+/* ---------- 1-click folder chips bar (Question Bank) ---------- */
+.folder-bar {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.folder-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; padding: 0 13px; border-radius: 999px;
+  border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
+  font-size: 13.5px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform 100ms ease;
+}
+.folder-chip:hover { border-color: var(--line-strong); background: #fcfdff; }
+.folder-chip:active { transform: translateY(1px); }
+.folder-chip.on {
+  border-color: var(--pen); background: var(--pen); color: #fff;
+  box-shadow: 0 2px 8px rgba(36, 87, 214, 0.22);
+}
+.folder-chip-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: var(--paper-2); color: var(--ink-2);
+  font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.folder-chip.on .folder-chip-count {
+  background: rgba(255, 255, 255, 0.22); color: #fff;
+}
 .check { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 550; padding: 0 6px; min-height: 40px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--pen); cursor: pointer; }
 
@@ -120,6 +151,12 @@
 
 /* ---------- Preview ---------- */
 .preview { padding: 18px 20px !important; position: sticky; top: 18px; box-shadow: var(--shadow-sm); }
+.preview-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line);
+}
+.preview-bar-title { font-size: 13px; font-weight: 700; color: var(--ink-2); text-transform: none; }
+.preview-close { min-width: 34px; min-height: 34px !important; padding: 0 8px !important; font-size: 14px !important; }
 .preview-head { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .pill.plain { background: var(--paper-2); color: var(--ink-2); }
 .cap2 { font-size: 12.5px; color: var(--ink-2); margin: 0 0 8px; }
@@ -160,6 +197,10 @@
   .qb-layout { grid-template-columns: 1fr; }
   .preview { position: static; }
   .col-class, .col-media { display: none; }
+}
+@media (max-width: 640px) {
+  .col-diff, .col-used { display: none; }
+  .qtable th, .qtable td { padding: 10px 10px; }
 }
 
 /* ---------- Editor ---------- */
@@ -301,8 +342,9 @@
 .seg button:last-child { border-right: 0; }
 .seg button.on { background: var(--pen-tint); color: var(--pen); }
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
-.exam-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; align-items: start; }
+.exam-editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .exam-editor-grid > div > .sec { margin-bottom: 14px; }
+.exam-editor-side { position: sticky; top: 20px; }
 .exam-editor-grid h5 { font-size: 15px; margin-bottom: 10px; }
 .exam-editor-grid .field { margin-bottom: 0; }
 .form-row.three > .field { flex: 1; min-width: 120px; }
@@ -315,9 +357,26 @@
 .row-title:hover { color: var(--pen); text-decoration: underline; }
 .row-sub { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
 .row-when { color: var(--ink-2); font-size: 12.5px; }
-.picker-head { justify-content: space-between; }
-.picker-head .input { max-width: 260px; }
-.picker-list { border: 1.5px solid var(--line); border-radius: var(--radius-m); max-height: 280px; overflow-y: auto; background: var(--card); }
+.picker-filters { display: flex; flex-direction: column; gap: 6px; }
+.picker-head { justify-content: flex-start; gap: 8px; }
+.picker-head .input { flex: 1 1 200px; max-width: 280px; min-height: 40px; }
+.picker-list { border: 1.5px solid var(--line); border-radius: var(--radius-m); max-height: 360px; overflow-y: auto; background: var(--card); }
+.ee-quick-add { flex: none; min-height: 34px !important; padding: 0 11px !important; font-size: 13px !important; color: var(--pen); border-color: #bfd0f7; }
+.ee-quick-add:hover:not(:disabled) { background: var(--pen-tint); border-color: var(--pen); }
+.chosen-head { justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.chosen-head .sub { margin: 0; font-weight: 600; color: var(--ink); }
+.exam-opened-dialog { max-width: 480px; }
+.opened-code {
+  font-size: 44px; font-weight: 800; letter-spacing: 0.16em; line-height: 1.1;
+  color: var(--ink); background: var(--pen-tint); border: 1.5px solid #bfd0f7;
+  border-radius: var(--radius-m); padding: 16px 18px; text-align: center;
+  margin-bottom: 10px; font-variant-numeric: tabular-nums;
+}
+.opened-url {
+  font-size: 12.5px; color: var(--ink-2); background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--radius-s);
+  padding: 8px 10px; margin-bottom: 14px; overflow-wrap: anywhere;
+}
 .picker-item { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-bottom: 1px solid var(--line); font-size: 13.5px; transition: background var(--t-fast) var(--ease-out); }
 .picker-item:hover { background: #f8faff; }
 .picker-item:last-child { border-bottom: 0; }
@@ -350,4 +409,7 @@
 .field .pill { margin-bottom: 4px; }
 .summary-list .tgl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .summary-list .tgl:last-child { border-bottom: 0; }
-@media (max-width: 900px) { .exam-editor-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .exam-editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .exam-editor-side { position: static; }
+}

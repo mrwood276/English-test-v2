@@ -1,6 +1,19 @@
 # 08 HANDOFF
 
-**Short header (2026-12-10, Google Antigravity — UI/UX Visual Audit & Polish Pass)**
+**Short header (2026-12-10, Google Antigravity — Question Bank & Exam Editor Workflow Polish)**
+
+| | |
+|---|---|
+| AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
+| Task | Streamline two awkward teacher workflows: (1) Question Bank browsing, filtering, previewing, and creating an exam from selected questions; (2) Exam Editor question picking, point balancing, and 1-click Save & Open flow. |
+| Completed | **Question Bank:** 1-click folder chips bar (`#qb-folder-bar`), active filter highlights + `Reset filters` (`#qb-reset-filters`), bulk `Create exam` handoff (`#qb-bulk-create-exam` → `#/exams/new`), explicit preview close (`#qb-preview-close`), and mobile `<= 640px` column simplification. **Exam Editor:** full picker filters (Search/Folder/Class/Difficulty) where folder filters cleanly + explicit `+ Add all in folder` (`#ee-add-folder-btn`), per-row 1-click `+ Add` (`.ee-quick-add`), `Auto-balance 100 pts` (`#ee-balance-pts`), class datalist in auto-draw, sticky right sidebar, 1-click `Save & Open exam` (`#ee-save-open-btn`) + `"Exam is open"` dialog (`.exam-opened-dialog`), plus fixed title/description debounce race on fast save and Template card layout. |
+| Files changed | `frontend/assets/js/teacher/screens/questionBank.js`, `frontend/assets/js/teacher/screens/examEditor.js`, `frontend/assets/css/questions.css`, `frontend/tests/question_bank_e2e.py`, `frontend/tests/exams_e2e.py`, `.ai/{04,07,08}.md`. |
+| Database/config changes | None. |
+| Tests | All **14 Playwright E2E suites (875 checks)** PASS (`question_bank` 169, `exams` 106); **`a11y_check.py` 0 serious/critical violations**; backend **183 passed**; frontend unit **44 passed**; `deno lint` clean (106 files); desktop (1440×900) + mobile (390×844) screenshot audit clean with 0 horizontal overflow. |
+| Open tasks | Push `ai-development` and merge into `publish` when owner approves; next teacher/student workflow polish requested by owner; TASK-033 (D-2), TASK-044, TASK-045 (D-3). |
+| Next recommended task | Owner review & approval to deploy to `publish`, then move to the next feature polish area the owner wants (e.g., Question Editor / Import / Grading / Results / Monitor / Student exam). |
+
+**Previous short header (2026-12-10, Google Antigravity — UI/UX Visual Audit & Polish Pass)**
 
 | | |
 |---|---|

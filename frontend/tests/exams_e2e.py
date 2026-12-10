@@ -460,19 +460,81 @@ with sync_playwright() as pw:
     check("and the hint goes with it", page.is_hidden("#ee-reorder-hint"))
     check("the question that is left is still number 1", chosen_pos() == ["1"], str(chosen_pos()))
 
-    # selecting a folder in the picker adds all questions from that folder to the exam
+    # selecting a folder in the picker filters the bank and surfaces a 1-click "+ Add all in folder" button
     chosen_count_before = len(page.query_selector_all(".chosen-item"))
     page.select_option("#ee-picker-folder", "Narrative Text")
+    page.wait_for_selector("#ee-add-folder-btn:not([hidden])")
+    check("selecting a folder filters the picker without silently adding",
+          len(page.query_selector_all(".chosen-item")) == chosen_count_before
+          and "Narrative Text" in page.inner_text("#ee-add-folder-btn"))
+
+    # 1-click "+ Add" button on a picker row adds that single question immediately
+    first_quick = page.query_selector(".picker-item .ee-quick-add")
+    check("each unchosen picker row has a 1-click + Add button", first_quick is not None)
+    if first_quick:
+        first_quick.click()
+        page.wait_for_function(f"document.querySelectorAll('.chosen-item').length === {chosen_count_before + 1}")
+        check("1-click + Add appends the question directly", True)
+
+    # clicking "+ Add all in folder" adds the remaining questions from that folder
+    after_single = len(page.query_selector_all(".chosen-item"))
+    page.click("#ee-add-folder-btn")
     page.wait_for_selector(".toast:has-text('added to the exam')")
-    check("selecting a folder directly adds its questions to the exam",
-          len(page.query_selector_all(".chosen-item")) > chosen_count_before)
+    check("clicking + Add all in folder adds the remaining folder questions",
+          len(page.query_selector_all(".chosen-item")) > after_single)
+
+    # difficulty filter narrows the picker list cleanly
+    page.select_option("#ee-picker-folder", "")
+    page.select_option("#ee-picker-diff", "hots")
+    page.wait_for_timeout(200)
+    check("difficulty filter marks itself active",
+          page.eval_on_selector("#ee-picker-diff", "e => e.classList.contains('active')"))
+    page.select_option("#ee-picker-diff", "")
+
+    # Auto-balance 100 pts distributes weights evenly to sum to 100
+    page.wait_for_selector("#ee-balance-pts:not([hidden])")
+    page.click("#ee-balance-pts")
+    page.wait_for_selector(".toast:has-text('Points balanced to 100')")
+    weights = page.eval_on_selector_all(".chosen-item .weight-input", "els => els.map(e => Number(e.value))")
+    check("Auto-balance 100 pts makes weights sum to 100", abs(sum(weights) - 100) < 0.01, str(weights))
 
     # leave guard on unsaved changes
     page.fill("#ee-title", "Changed but unsaved")
-    page.on("dialog", lambda d: d.accept())
+    def accept_once(d):
+        d.accept()
+        page.remove_listener("dialog", accept_once)
+    page.on("dialog", accept_once)
     page.goto(BASE + "#/exams")
     page.wait_for_selector(".qtable")
     check("unsaved title was not saved", srv.exams[EXAM1]["title"] == "Narrative Text, Daily Test 3")
+
+    # --- Save & Open 1-click flow from New Exam: enforces readiness (100 pts) then opens with code dialog
+    page.goto(BASE + "#/exams/new")
+    page.wait_for_selector("#ee-title")
+    page.fill("#ee-title", "Quick Open Quiz")
+    page.wait_for_selector(".picker-item .ee-quick-add")
+    page.click(".picker-item .ee-quick-add")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length === 1")
+    check("Save & Open button is shown for a new non-template exam", page.is_visible("#ee-save-open-btn"))
+    # First click while points != 100 saves as draft and explains the readiness blocker
+    page.click("#ee-save-open-btn")
+    page.wait_for_selector(".toast.bad:has-text('expected 100')")
+    check("Save & Open saves draft and warns when points do not total 100",
+          page.query_selector("dialog.exam-opened-dialog") is None)
+    # Auto-balance to 100 pts and click Save & Open again -> opens immediately
+    page.click("#ee-balance-pts")
+    page.click("#ee-save-open-btn")
+    page.wait_for_selector("dialog.exam-opened-dialog[open]")
+    opened_text = page.inner_text("dialog.exam-opened-dialog")
+    opened_code = page.inner_text("dialog.exam-opened-dialog .opened-code").strip()
+    check("Save & Open opens the exam and shows the join code dialog",
+          "Exam is open" in opened_text and len(opened_code) == 6
+          and page.is_visible("dialog.exam-opened-dialog .opened-url"),
+          opened_text[:200])
+    page.click("dialog.exam-opened-dialog button:has-text('Done')")
+    page.wait_for_function("document.querySelector('dialog.exam-opened-dialog') === null")
+    page.goto(BASE + "#/exams")
+    page.wait_for_selector(".qtable")
 
     # --- duplicate
     n_exams = len(srv.exams)

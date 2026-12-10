@@ -9,6 +9,7 @@ import { examQuestionsDialog } from "../components/examQuestionsDialog.js";
 import { enableReorder } from "../components/reorderList.js";
 import { clearLeaveGuard, setLeaveGuard } from "../guard.js";
 import { SessionExpiredError } from "../../core/auth.js";
+import { DRAFT_EXAM_QUESTIONS_KEY } from "./questionBank.js";
 
 const errorText = (err) =>
   err.message || "Something went wrong. Please try again.";
@@ -111,21 +112,16 @@ export function renderExamEditor(container, _ctx, match) {
     step: "0.5",
     value: "70",
   });
-  title.addEventListener(
-    "input",
-    debounce(() => {
-      state.title = title.value;
-      markDirty();
-      renderSummary();
-    }, 250),
-  );
-  description.addEventListener(
-    "input",
-    debounce(() => {
-      state.description = description.value;
-      markDirty();
-    }, 250),
-  );
+  const debouncedSummary = debounce(() => renderSummary(), 250);
+  title.addEventListener("input", () => {
+    state.title = title.value;
+    markDirty();
+    debouncedSummary();
+  });
+  description.addEventListener("input", () => {
+    state.description = description.value;
+    markDirty();
+  });
 
   const modeSeg = h(
     "div",
@@ -177,8 +173,10 @@ export function renderExamEditor(container, _ctx, match) {
     class: "input",
     type: "text",
     placeholder: "Any class, e.g. XII TKJ A",
+    list: "ee-classes-list",
     maxlength: "40",
   });
+  const filterClassList = h("datalist", { id: "ee-classes-list" });
   const filterTopic = h("input", {
     class: "input",
     type: "text",
@@ -223,13 +221,14 @@ export function renderExamEditor(container, _ctx, match) {
   // (below) decides and says why not; the server refuses the same three states.
   const templateBox = h("input", { type: "checkbox", id: "ee-template" });
   const templateNote = h(
-    "small",
-    { id: "ee-template-note" },
-    " — templates appear in the list with a filter and can be duplicated each term",
+    "p",
+    { class: "hint", id: "ee-template-note", style: "margin:0" },
+    "Templates appear in the list with a filter and can be duplicated each term.",
   );
   templateBox.addEventListener("change", () => {
     state.is_template = templateBox.checked;
     markDirty();
+    renderSummary();
   });
 
   const shuffleQ = h("input", { type: "checkbox" });
@@ -289,19 +288,52 @@ export function renderExamEditor(container, _ctx, match) {
   const pickerFolder = h(
     "select",
     {
-      class: "input chip-select",
+      class: "chip-select",
       id: "ee-picker-folder",
       "aria-label": "Filter questions by folder",
     },
-    [h("option", { value: "" }, "📁 All folders")],
+    [h("option", { value: "" }, "All folders")],
   );
-  pickerFolder.addEventListener("change", () => {
-    if (pickerFolder.value) {
-      addFolderQuestions(pickerFolder.value);
-    } else {
+  const pickerClass = h(
+    "select",
+    {
+      class: "chip-select",
+      id: "ee-picker-class",
+      "aria-label": "Filter questions by class",
+    },
+    [h("option", { value: "" }, "All classes")],
+  );
+  const pickerDiff = h(
+    "select",
+    {
+      class: "chip-select",
+      id: "ee-picker-diff",
+      "aria-label": "Filter questions by difficulty",
+    },
+    [
+      ["", "Any difficulty"],
+      ["easy", "Easy"],
+      ["medium", "Medium"],
+      ["hots", "HOTS"],
+    ].map(([v, t]) => h("option", { value: v }, t)),
+  );
+  const addFolderBtn = h(
+    "button",
+    {
+      class: "btn small ghost",
+      id: "ee-add-folder-btn",
+      type: "button",
+      hidden: true,
+    },
+    "+ Add all in folder",
+  );
+  for (const sel of [pickerFolder, pickerClass, pickerDiff]) {
+    sel.addEventListener("change", () => {
+      sel.classList.toggle("active", Boolean(sel.value));
       searchBank();
-    }
-  });
+    });
+  }
+  addFolderBtn.addEventListener("click", () => addMatchingQuestions());
 
   const pickerSearch = h("input", {
     class: "input",
@@ -316,6 +348,30 @@ export function renderExamEditor(container, _ctx, match) {
   });
   const chosenList = h("div", { class: "picker-list chosen" });
   const chosenSummary = h("p", { class: "sub" }, "No questions selected yet.");
+  const balancePtsBtn = h(
+    "button",
+    {
+      class: "btn small ghost",
+      id: "ee-balance-pts",
+      type: "button",
+      hidden: true,
+    },
+    "Auto-balance 100 pts",
+  );
+  balancePtsBtn.addEventListener("click", () => {
+    const n = state.questions.length;
+    if (n === 0) return;
+    // Distribute 100 points evenly in 0.5-point steps (or whole numbers when exact) so sum === 100.
+    const halfUnits = Math.floor(200 / n);
+    const remainder = 200 - halfUnits * n;
+    for (let i = 0; i < n; i++) {
+      const units = halfUnits + (i < remainder ? 1 : 0);
+      state.questions[i].weight = units / 2;
+    }
+    markDirty();
+    renderChosen();
+    toast(`Points balanced to 100 across ${n} question${n === 1 ? "" : "s"}.`);
+  });
   // Reordering the chosen list is the one way to choose the order the exam asks its questions in: the list
   // IS the order `save_exam` writes, so a reorder is an ordinary edit of this draft and nothing is sent
   // until Save. The grip drags with a pointer or moves with the arrow keys; the note is what a screen reader
@@ -524,6 +580,7 @@ export function renderExamEditor(container, _ctx, match) {
       : `${state.questions.length} question${
         state.questions.length === 1 ? "" : "s"
       } · ${total} points in total`;
+    balancePtsBtn.hidden = state.questions.length === 0;
     updateRemoveBar();
     renderSummary();
   }
@@ -585,6 +642,45 @@ export function renderExamEditor(container, _ctx, match) {
     }
   }
 
+  function quickAddOne(q) {
+    const already = onExam();
+    if (already.has(q.id)) return;
+    if (state.questions.length >= EXAM_MAX) {
+      toast(
+        `This exam can hold at most ${EXAM_MAX} questions and is already full.`,
+        "warn",
+      );
+      return;
+    }
+    state.questions.push({
+      id: q.id,
+      body: q.body ?? "Question",
+      type: q.type ?? "multiple_choice",
+      weight: q.default_weight ?? q.weight ?? 1,
+    });
+    addTicks.delete(q.id);
+    markDirty();
+    renderChosen();
+    renderPicker();
+  }
+
+  function updateAddFolderButton() {
+    const hasFilter = Boolean(
+      pickerFolder.value || pickerClass.value || pickerDiff.value ||
+        pickerSearch.value.trim(),
+    );
+    if (!hasFilter || pickerPage.total === 0) {
+      addFolderBtn.hidden = true;
+      return;
+    }
+    const label = pickerFolder.value && !pickerClass.value &&
+        !pickerDiff.value && !pickerSearch.value.trim()
+      ? `+ Add all in "${pickerFolder.value}" (${pickerPage.total})`
+      : `+ Add all ${pickerPage.total} matching`;
+    addFolderBtn.textContent = label;
+    addFolderBtn.hidden = false;
+  }
+
   function renderPicker() {
     const already = onExam();
     pickerList.replaceChildren(...pickerPage.items.map((q) => {
@@ -600,6 +696,16 @@ export function renderExamEditor(container, _ctx, match) {
         tick(addTicks, q.id, box.checked);
         updateAddBar();
       });
+      const quickAdd = on ? h("span", { class: "pill ok" }, "On this exam") : h(
+        "button",
+        {
+          class: "btn small ghost ee-quick-add",
+          type: "button",
+          "aria-label": `Add ${plainText(q.body, 50)} to exam`,
+        },
+        "+ Add",
+      );
+      if (!on) quickAdd.addEventListener("click", () => quickAddOne(q));
       return h(
         "div",
         {
@@ -623,24 +729,30 @@ export function renderExamEditor(container, _ctx, match) {
             ` ${TYPE_LABEL[q.type] ?? q.type} · ${q.topic ?? "no topic"}`,
           ),
         ),
-        on ? h("small", { class: "hint" }, "On this exam") : null,
+        quickAdd,
       );
     }));
     if (pickerPage.items.length === 0) {
       pickerList.replaceChildren(
-        h("p", { class: "sub" }, "Nothing in the bank matches."),
+        h("p", { class: "sub bulk-item-pad" }, "Nothing in the bank matches."),
       );
     }
     updateAddBar();
+    updateAddFolderButton();
+  }
+
+  function pickerFilters(page, pageSize) {
+    const out = { page, page_size: pageSize };
+    if (pickerSearch.value.trim()) out.q = pickerSearch.value.trim();
+    if (pickerFolder.value) out.topic = pickerFolder.value;
+    if (pickerClass.value) out.class_label = pickerClass.value;
+    if (pickerDiff.value) out.difficulty = pickerDiff.value;
+    return out;
   }
 
   async function searchBank() {
     try {
-      const res = await questionBank.list({
-        q: pickerSearch.value || "",
-        topic: pickerFolder.value || "",
-        page_size: PICKER_PAGE,
-      });
+      const res = await questionBank.list(pickerFilters(1, PICKER_PAGE));
       pickerPage.items = res.items;
       pickerPage.total = res.total;
       // Remember every question this editor has seen, so a tick that survives a change of search can still
@@ -671,12 +783,7 @@ export function renderExamEditor(container, _ctx, match) {
       const already = onExam();
       const pages = Math.max(1, Math.ceil(pickerPage.total / SELECT_PAGE));
       for (let page = 1; page <= pages; page++) {
-        const res = await questionBank.list({
-          q: pickerSearch.value || "",
-          topic: pickerFolder.value || "",
-          page,
-          page_size: SELECT_PAGE,
-        });
+        const res = await questionBank.list(pickerFilters(page, SELECT_PAGE));
         for (const q of res.items) {
           pickerPage.byId.set(q.id, q);
           if (!already.has(q.id)) addTicks.add(q.id);
@@ -693,88 +800,73 @@ export function renderExamEditor(container, _ctx, match) {
   const examTitle = () => state.title.trim() || "this exam";
 
   /**
-   * When a folder is chosen from the folder picker, add all questions in that folder directly to the exam.
+   * Explicit 1-click bulk add for all questions matching the current picker filters (folder/class/difficulty/search).
    */
-  async function addFolderQuestions(folderName) {
-    if (!folderName) {
-      searchBank();
-      return;
-    }
+  async function addMatchingQuestions() {
     const room = EXAM_MAX - state.questions.length;
     if (room <= 0) {
       toast(
         `This exam can hold at most ${EXAM_MAX} questions and is already full.`,
         "warn",
       );
-      searchBank();
       return;
     }
-    addBar.note.textContent = `Adding questions from "${folderName}"…`;
+    addFolderBtn.disabled = true;
     try {
       const already = onExam();
       const allQs = [];
-      const firstRes = await questionBank.list({
-        topic: folderName,
-        page: 1,
-        page_size: SELECT_PAGE,
-      });
+      const firstRes = await questionBank.list(pickerFilters(1, SELECT_PAGE));
       allQs.push(...firstRes.items);
       for (const q of firstRes.items) pickerPage.byId.set(q.id, q);
 
       const totalPages = Math.ceil(firstRes.total / SELECT_PAGE);
       for (let p = 2; p <= totalPages; p++) {
-        const res = await questionBank.list({
-          topic: folderName,
-          page: p,
-          page_size: SELECT_PAGE,
-        });
+        const res = await questionBank.list(pickerFilters(p, SELECT_PAGE));
         allQs.push(...res.items);
         for (const q of res.items) pickerPage.byId.set(q.id, q);
         if (res.items.length < SELECT_PAGE) break;
       }
 
       const toAdd = allQs.filter((q) => !already.has(q.id));
+      const scopeName = pickerFolder.value
+        ? `folder "${pickerFolder.value}"`
+        : "this filter";
       if (toAdd.length === 0) {
-        if (allQs.length === 0) {
-          toast(`Folder "${folderName}" has no questions.`, "warn");
-        } else {
-          toast(
-            `All questions from folder "${folderName}" are already on this exam.`,
-            "warn",
-          );
-        }
-        addBar.note.textContent = "";
-        searchBank();
+        toast(
+          allQs.length === 0
+            ? `No questions found in ${scopeName}.`
+            : `All questions from ${scopeName} are already on this exam.`,
+          "warn",
+        );
         return;
       }
 
       const adding = toAdd.slice(0, room);
       for (const q of adding) {
         already.add(q.id);
+        addTicks.delete(q.id);
         state.questions.push({
           id: q.id,
           body: q.body ?? "Question",
           type: q.type ?? "multiple_choice",
-          weight: q.weight ?? 1,
+          weight: q.default_weight ?? q.weight ?? 1,
         });
       }
 
       markDirty();
       renderChosen();
-      renderSummary();
-      addBar.note.textContent = "";
+      renderPicker();
 
       const msg = adding.length < toAdd.length
-        ? `${adding.length} questions from folder "${folderName}" added (exam limit reached). Save to keep the change.`
+        ? `${adding.length} questions from ${scopeName} added (exam limit reached). Save to keep the change.`
         : `${adding.length} question${
           adding.length === 1 ? "" : "s"
-        } from folder "${folderName}" added to the exam. Save to keep the change.`;
+        } from ${scopeName} added to the exam. Save to keep the change.`;
       toast(msg);
-      searchBank();
     } catch (err) {
-      addBar.note.textContent = ignorable(err) ? "" : errorText(err);
       if (!ignorable(err)) toast(errorText(err), "bad");
-      searchBank();
+    } finally {
+      addFolderBtn.disabled = false;
     }
   }
 
@@ -929,16 +1021,16 @@ export function renderExamEditor(container, _ctx, match) {
       templateBox.checked = false;
       state.is_template = false;
       templateNote.textContent =
-        " — this exam is open. Close it first; a template is a draft you duplicate each term.";
+        "This exam is open. Close it first; a template is a draft you duplicate each term.";
     } else if (attempts > 0) {
       templateBox.checked = false;
       state.is_template = false;
       templateNote.textContent =
-        " — students have already joined this exam, so it cannot become a template. Duplicate it and save the copy as a template.";
+        "Students have already joined this exam, so it cannot become a template. Duplicate it and save the copy as a template.";
     } else {
       templateBox.checked = state.is_template;
       templateNote.textContent =
-        " — templates appear in the list with a filter and can be duplicated each term";
+        "Templates appear in the list with a filter and can be duplicated each term.";
     }
   }
 
@@ -1050,7 +1142,7 @@ export function renderExamEditor(container, _ctx, match) {
   const saveStatus = h("p", { class: "sub", role: "status" });
   const saveBtn = h(
     "button",
-    { class: "btn", type: "button" },
+    { class: "btn ghost", type: "button" },
     state.id ? "Save changes" : "Save as draft",
   );
   const saveCloseBtn = h(
@@ -1058,11 +1150,154 @@ export function renderExamEditor(container, _ctx, match) {
     { class: "btn ghost", type: "button" },
     "Save and close",
   );
+  const saveOpenBtn = h(
+    "button",
+    { class: "btn", type: "button", id: "ee-save-open-btn" },
+    "Save & Open exam",
+  );
   const openExamBtn = h(
     "button",
     { class: "btn ghost", type: "button", id: "ee-open-btn", hidden: true },
     "Open exam",
   );
+
+  function showOpenedDialog(id, code) {
+    const joinUrl = `${globalThis.location.origin}/?code=${
+      encodeURIComponent(code)
+    }`;
+    const copyCodeBtn = h(
+      "button",
+      { class: "btn small", type: "button" },
+      icon("copy"),
+      "Copy code",
+    );
+    copyCodeBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        toast(`Code ${code} copied.`);
+      } catch {
+        toast(`Code: ${code}`);
+      }
+    });
+    const copyLinkBtn = h(
+      "button",
+      { class: "btn small ghost", type: "button" },
+      icon("copy"),
+      "Copy join link",
+    );
+    copyLinkBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(joinUrl);
+        toast("Join link copied.");
+      } catch {
+        toast(joinUrl);
+      }
+    });
+    const monitorLink = h(
+      "a",
+      { class: "btn small ghost", href: `#/monitor/${id}` },
+      "Open live monitor",
+    );
+    const doneBtn = h(
+      "button",
+      { class: "btn small ghost", type: "button" },
+      "Done",
+    );
+    const dlg = h(
+      "dialog",
+      { class: "dialog exam-opened-dialog", "aria-labelledby": "ee-opened-h" },
+      h("span", { class: "pill ok" }, "Open now"),
+      h("h2", { id: "ee-opened-h", style: "margin-top:8px" }, "Exam is open"),
+      h(
+        "p",
+        {},
+        "Write this code on the board or share the link so students can join.",
+      ),
+      h("div", { class: "opened-code" }, code),
+      h("div", { class: "opened-url" }, joinUrl),
+      h(
+        "div",
+        { class: "row-flex", style: "margin-bottom:16px" },
+        copyCodeBtn,
+        copyLinkBtn,
+        monitorLink,
+      ),
+      h("div", { class: "dialog-actions" }, doneBtn),
+    );
+    const close = () => {
+      dlg.close();
+      dlg.remove();
+    };
+    doneBtn.addEventListener("click", close);
+    monitorLink.addEventListener("click", close);
+    dlg.addEventListener("close", () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    copyCodeBtn.focus();
+  }
+
+  async function saveAndOpen() {
+    if (state.is_template) {
+      toast(
+        "A template cannot be opened. Untick Save as a template first.",
+        "warn",
+      );
+      return;
+    }
+    if (state.selection_mode === "auto") {
+      const f = state.auto_filter || {};
+      if (!f.class_label?.trim() && !f.topic?.trim() && !f.difficulty?.trim()) {
+        toast(
+          "Selection filter needs at least a class, folder/topic, or difficulty.",
+          "warn",
+        );
+        return;
+      }
+    }
+    saveStatus.textContent = "Saving & opening…";
+    saveBtn.disabled =
+      saveCloseBtn.disabled =
+      saveOpenBtn.disabled =
+      openExamBtn.disabled =
+        true;
+    try {
+      const id = await exams.save(collect());
+      state.id = id;
+      state.dirty = false;
+      clearLeaveGuard();
+      saveBtn.textContent = "Save changes";
+      if (examId === null) {
+        history.replaceState(null, "", `#/exams/edit/${id}`);
+      }
+      const r = await exams.readiness(id);
+      if (!r.ready) {
+        saveStatus.textContent = "Saved as draft (not ready to open).";
+        toast(
+          r.warnings[0] || "Exam saved as draft, but it is not ready to open.",
+          "bad",
+        );
+        renderSummary();
+        return;
+      }
+      await exams.setStatus(id, "open");
+      state.status = "open";
+      saveStatus.textContent = "Exam is open.";
+      syncTemplate();
+      renderSummary();
+      toast("Exam is open. Students can join with the code.");
+      showOpenedDialog(id, state.access_code);
+    } catch (err) {
+      saveStatus.textContent = "";
+      if (!ignorable(err)) toast(errorText(err), "bad");
+    } finally {
+      saveBtn.disabled =
+        saveCloseBtn.disabled =
+        saveOpenBtn.disabled =
+        openExamBtn.disabled =
+          false;
+    }
+  }
+  saveOpenBtn.addEventListener("click", saveAndOpen);
 
   openExamBtn.addEventListener("click", async () => {
     if (!state.id) return;
@@ -1076,7 +1311,9 @@ export function renderExamEditor(container, _ctx, match) {
       await exams.setStatus(state.id, "open");
       state.status = "open";
       toast("Exam is open. Students can join with the code.");
+      syncTemplate();
       renderSummary();
+      showOpenedDialog(state.id, state.access_code);
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "bad");
     } finally {
@@ -1132,6 +1369,8 @@ export function renderExamEditor(container, _ctx, match) {
       ),
     );
 
+    saveOpenBtn.hidden = state.status === "open" || Boolean(state.is_template);
+
     // Authoritative pre-flight check from database (TASK-041)
     if (state.id && !state.dirty) {
       const checkId = state.id;
@@ -1173,6 +1412,8 @@ export function renderExamEditor(container, _ctx, match) {
   }
 
   function collect() {
+    state.title = title.value;
+    state.description = description.value;
     return {
       id: state.id,
       title: state.title,
@@ -1318,14 +1559,26 @@ export function renderExamEditor(container, _ctx, match) {
     { class: "stack" },
     h(
       "div",
-      { class: "picker-head row" },
-      h("span", { class: "lbl" }, "Pick questions"),
-      pickerFolder,
-      pickerSearch,
+      { class: "picker-filters" },
+      h("span", { class: "lbl" }, "Question bank"),
+      h(
+        "div",
+        { class: "picker-head row-flex" },
+        pickerSearch,
+        pickerFolder,
+        pickerClass,
+        pickerDiff,
+        addFolderBtn,
+      ),
     ),
     addBar.el,
     pickerList,
-    chosenSummary,
+    h(
+      "div",
+      { class: "chosen-head row-flex" },
+      chosenSummary,
+      balancePtsBtn,
+    ),
     removeBar.el,
     chosenList,
     reorderHint,
@@ -1337,7 +1590,7 @@ export function renderExamEditor(container, _ctx, match) {
     h(
       "div",
       { class: "form-row three" },
-      field("Class", filterClass),
+      field("Class", filterClass, filterClassList),
       field("Folder / Topic", filterTopic, filterTopicList),
       field("Difficulty", filterDifficulty),
     ),
@@ -1368,9 +1621,7 @@ export function renderExamEditor(container, _ctx, match) {
         h(
           "p",
           { class: "sub" },
-          state.id
-            ? "Saved exams stay drafts until you open them from the Exams list."
-            : "The exam is saved as a draft first; open it from the list when it is ready.",
+          "Save as a draft anytime, or use Save & Open exam when students are ready to join.",
         ),
       ),
       h(
@@ -1467,7 +1718,7 @@ export function renderExamEditor(container, _ctx, match) {
       ),
       h(
         "div",
-        {},
+        { class: "exam-editor-side" },
         card(
           "Ready to open?",
           h(
@@ -1476,7 +1727,14 @@ export function renderExamEditor(container, _ctx, match) {
             summaryItems,
             readinessBox,
             saveStatus,
-            h("div", { class: "stack" }, saveBtn, saveCloseBtn, openExamBtn),
+            h(
+              "div",
+              { class: "stack" },
+              saveOpenBtn,
+              saveBtn,
+              saveCloseBtn,
+              openExamBtn,
+            ),
           ),
         ),
         card(
@@ -1489,8 +1747,8 @@ export function renderExamEditor(container, _ctx, match) {
               { class: "check" },
               templateBox,
               "Save as a template",
-              templateNote,
             ),
+            templateNote,
           ),
         ),
       ),
@@ -1505,12 +1763,13 @@ export function renderExamEditor(container, _ctx, match) {
       ...children,
     );
   }
-  function field(label, control) {
+  function field(label, control, extra = null) {
     return h(
       "label",
       { class: "field" },
       h("span", { class: "lbl" }, label),
       control,
+      extra,
     );
   }
   function fieldWithPill(pillText, pillKind, control) {
@@ -1566,6 +1825,30 @@ export function renderExamEditor(container, _ctx, match) {
       if (!ignorable(err)) toast(errorText(err), "bad");
     });
   } else {
+    // Handoff from Question Bank's "Create exam" bulk action
+    try {
+      const raw = sessionStorage.getItem(DRAFT_EXAM_QUESTIONS_KEY);
+      if (raw) {
+        sessionStorage.removeItem(DRAFT_EXAM_QUESTIONS_KEY);
+        const handed = JSON.parse(raw);
+        if (Array.isArray(handed) && handed.length > 0) {
+          state.questions = handed.slice(0, EXAM_MAX).map((q) => ({
+            id: q.id,
+            body: q.body ?? "Question",
+            type: q.type ?? "multiple_choice",
+            weight: Number(q.weight) || 1,
+          }));
+          markDirty();
+          toast(
+            `${state.questions.length} question${
+              state.questions.length === 1 ? "" : "s"
+            } loaded into your new exam.`,
+          );
+        }
+      }
+    } catch {
+      /* ignore malformed storage */
+    }
     fill();
     searchBank();
   }
@@ -1575,10 +1858,16 @@ export function renderExamEditor(container, _ctx, match) {
         h(
           "option",
           { value: t.name },
-          `📁 ${t.name} (${t.question_count || 0})`,
+          `${t.name} (${t.question_count || 0})`,
         ),
       );
       filterTopicList.append(h("option", { value: t.name }));
+    }
+  }).catch(() => {});
+  questionBank.classLabels().then((labels) => {
+    for (const l of labels) {
+      pickerClass.append(h("option", { value: l.label }, l.label));
+      filterClassList.append(h("option", { value: l.label }));
     }
   }).catch(() => {});
 }

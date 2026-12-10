@@ -1,5 +1,27 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued 2) — Question Bank & Exam Editor Workflow Polish
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Question Bank (`frontend/assets/js/teacher/screens/questionBank.js`, `questions.css`):**
+  1. **1-click Folder Chips bar (`#qb-folder-bar`)**: displays `All folders` + each folder with its question count above the table, synced bidirectionally with `#qb-topic`.
+  2. **Active filter clarity**: `.chip-select.active` highlights any active dropdown and surfaces `#qb-reset-filters` (`Reset filters`) in the toolbar whenever any filter or search is applied.
+  3. **Direct `"Create exam"` handoff (`#qb-bulk-create-exam`)**: selecting questions in the Question Bank and clicking `Create exam` stores selected summaries in `sessionStorage` (`DRAFT_EXAM_QUESTIONS_KEY`) and navigates straight to `#/exams/new` with those questions pre-loaded.
+  4. **Explicit preview close (`#qb-preview-close`)**: added a preview header bar with a `✕` close button that closes the preview and clears row selection highlight.
+  5. **Mobile table readability (`<= 640px`)**: hid `.col-diff` and `.col-used` on narrow phones so the `Question` column stays wide and readable beside `Action`.
+- **Exam Editor (`frontend/assets/js/teacher/screens/examEditor.js`, `questions.css`):**
+  1. **Improved question picker**: added full filter bar (Search + Folder `#ee-picker-folder` + Class `#ee-picker-class` + Difficulty `#ee-picker-diff`). Selecting a folder now filters the picker cleanly instead of silently auto-adding without preview, and shows an explicit 1-click `#ee-add-folder-btn` (`+ Add all in "<folder>" (N)` / `+ Add all N matching`). Each unchosen row also gets a 1-click `+ Add` button (`.ee-quick-add`) alongside bulk checkboxes.
+  2. **Auto-balance 100 pts (`#ee-balance-pts`)**: button next to the chosen question summary distributes 100 points evenly across selected questions in 0.5-pt increments (exact sum = 100).
+  3. **Class suggestions in Draw-by-filter**: wired `#ee-classes-list` datalist on `filterClass` from `questionBank.classLabels()`.
+  4. **Sticky sidebar + 1-click `"Save & Open exam"` (`#ee-save-open-btn`)**: right summary/actions rail stays sticky on desktop; `Save & Open exam` saves the draft, runs authoritative `exams.readiness`, opens the exam if ready, and pops an `"Exam is open"` dialog (`.exam-opened-dialog`) with big access code, join link, `Copy code`, `Copy join link`, `Open live monitor`, and `Done`.
+  5. **Bug fixes caught during E2E & visual audit**: eliminated a 250ms debounce race where clicking Save right after typing a title could send a stale empty `state.title` (synced immediately on `input` and inside `collect()`), and fixed the Template card hint wrapping inside the narrow sidebar.
+- **Verification:**
+  - `deno fmt --check` & `deno lint` clean (106 files).
+  - Backend **183 passed**, frontend unit **44 passed**.
+  - All **14 Playwright E2E suites (875 checks)** PASS (`question_bank_e2e.py` **169**, `exams_e2e.py` **106**, plus all 12 unchanged suites).
+  - **`a11y_check.py`**: 0 serious/critical violations.
+  - Visual screenshot audit verified across 6 desktop (`1440×900`) and mobile (`390×844`) captures with 0 horizontal overflow.
+
 ## 2026-12-10 (continued) — UI/UX Audit & Tactile Answer-Sheet Polish (`ui-ux-pro-max` + `design-taste-frontend`)
 - Agent: Google Antigravity.
 - Branch: `ai-development`.

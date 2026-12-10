@@ -488,6 +488,9 @@ with sync_playwright() as pw:
     page.click("tr:first-child .qlink"); page.wait_for_selector(".preview .qtext")
     check("no sideways scrolling on a phone", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
     check("preview shows under the list on a phone", page.is_visible(".preview"))
+    check("preview has a close button", page.is_visible("#qb-preview-close"))
+    page.click("#qb-preview-close")
+    check("clicking preview close hides the preview panel", page.is_hidden(".preview"))
     pick(page, 1); page.wait_for_selector(".bulkbar:not([hidden])")
     check("the bulk bar fits a phone without sideways scrolling", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
     check("the bulk actions are all on screen on a phone",
@@ -499,6 +502,36 @@ with sync_playwright() as pw:
     page.click(".bulkbar button:has-text('Clear')")
     check("a phone can start over", page.is_hidden(".bulkbar"))
     page.set_viewport_size({"width": 1280, "height": 900})
+
+    # --- 1-click folder chips, active filter highlight + Reset filters, and Create exam handoff
+    page.wait_for_selector("#qb-folder-bar:not([hidden]) .folder-chip")
+    folder_chips = page.query_selector_all("#qb-folder-bar .folder-chip")
+    check("folder chips bar lists All folders plus each topic", len(folder_chips) >= 2, str(len(folder_chips)))
+    second_chip = folder_chips[1]
+    second_chip_topic = second_chip.get_attribute("data-folder") or ""
+    second_chip.click()
+    page.wait_for_function(f"document.querySelector('#qb-topic').value === {second_chip_topic!r}")
+    check("clicking a folder chip filters by that topic and highlights the filter",
+          page.eval_on_selector("#qb-topic", "e => e.classList.contains('active')")
+          and page.is_visible("#qb-reset-filters"))
+    page.click("#qb-reset-filters")
+    page.wait_for_function("document.querySelector('#qb-topic').value === ''")
+    check("Reset filters clears active filters and hides itself", page.is_hidden("#qb-reset-filters"))
+
+    # selecting questions and clicking Create exam hands them off to the exam editor
+    pick(page, 1); pick(page, 2)
+    page.wait_for_selector("#qb-bulk-create-exam")
+    page.click("#qb-bulk-create-exam")
+    page.wait_for_selector("#ee-title")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length === 2")
+    check("Create exam from Question Bank pre-populates the Exam Editor with selected questions",
+          len(page.query_selector_all(".chosen-item")) == 2)
+    # discard unsaved prefilled draft and return to Question Bank for isolation tests
+    def accept_leave(d):
+        d.accept()
+        page.remove_listener("dialog", accept_leave)
+    page.on("dialog", accept_leave)
+    page.goto(BASE + "#/questions"); page.wait_for_selector(".qtable")
 
     # --- teacher data isolation (TASK-048, DEC-041): the bank is scoped on the server.
     # A fresh seed makes the numbers exact: 30 questions, the admin's (u1) every third one, so for a

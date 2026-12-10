@@ -21,6 +21,7 @@ import {
 import { SessionExpiredError } from "../../core/auth.js";
 
 const PAGE_SIZE = 25;
+export const DRAFT_EXAM_QUESTIONS_KEY = "ENGLISH_TEST_V2_DRAFT_EXAM_QUESTIONS";
 const errorText = (err) =>
   err.message || "Something went wrong. Please try again.";
 // When the session ended, core/api.js already sent the person back to sign in; nothing more to show here.
@@ -47,9 +48,12 @@ export function renderQuestionBank(container) {
     // are explicit, so the teacher can see the count and nothing invisible changes by surprise. The one
     // exception is the archived switch, which flips what the bar's Archive/Restore button would mean.
     selected: new Set(),
+    // Cache of seen question rows so "Create exam" can carry body/type/weight cleanly to #/exams/new.
+    byId: new Map(),
     requestId: 0,
   };
   let topicNames = [];
+  let topicCounts = [];
 
   // ---------- filter controls ----------
   const search = h("input", {
@@ -89,6 +93,25 @@ export function renderQuestionBank(container) {
     ["body", "A to Z"],
   ]);
   const archivedBox = h("input", { type: "checkbox", id: "qb-archived" });
+  const resetFiltersBtn = h(
+    "button",
+    {
+      class: "btn small ghost reset-filters-btn",
+      id: "qb-reset-filters",
+      type: "button",
+      hidden: true,
+    },
+    "Reset filters",
+  );
+  resetFiltersBtn.addEventListener("click", clearFilters);
+
+  const folderBar = h("div", {
+    class: "folder-bar",
+    id: "qb-folder-bar",
+    role: "navigation",
+    "aria-label": "Folders",
+    hidden: true,
+  });
 
   // ---------- list ----------
   const countText = h("p", { class: "sub" }, "Loading…");
@@ -186,7 +209,9 @@ export function renderQuestionBank(container) {
         archivedBox,
         "Show archived",
       ),
+      resetFiltersBtn,
     ),
+    folderBar,
     banner,
     bulkbar,
     h(
@@ -232,6 +257,7 @@ export function renderQuestionBank(container) {
       if (id !== state.requestId) return;
       state.items = res.items;
       state.total = res.total;
+      for (const q of res.items) state.byId.set(q.id, q);
       // The page shrank (for example after deleting the last question on it): go back one page.
       if (state.items.length === 0 && state.total > 0 && state.page > 1) {
         state.page = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
@@ -260,7 +286,74 @@ export function renderQuestionBank(container) {
     );
   }
 
+  function syncFilterVisuals() {
+    const active = [
+      [classSelect, state.filters.class_label],
+      [topicSelect, state.filters.topic],
+      [difficultySelect, state.filters.difficulty],
+      [typeSelect, state.filters.type],
+      [usedSelect, state.filters.used],
+    ];
+    for (const [el, val] of active) {
+      el.classList.toggle("active", Boolean(val));
+    }
+    const anyFilter = Boolean(
+      state.filters.q ||
+        state.filters.class_label ||
+        state.filters.topic ||
+        state.filters.difficulty ||
+        state.filters.type ||
+        state.filters.used,
+    );
+    resetFiltersBtn.hidden = !anyFilter;
+    for (const btn of folderBar.querySelectorAll(".folder-chip")) {
+      const isCurrent = (btn.dataset.folder || "") ===
+        (state.filters.topic || "");
+      btn.classList.toggle("on", isCurrent);
+      btn.setAttribute("aria-pressed", String(isCurrent));
+    }
+  }
+
+  function renderFolderBar() {
+    if (topicCounts.length === 0) {
+      folderBar.hidden = true;
+      folderBar.replaceChildren();
+      return;
+    }
+    const makeChip = (folderValue, label, count) => {
+      const btn = h(
+        "button",
+        {
+          class: "folder-chip",
+          type: "button",
+          "data-folder": folderValue,
+          "aria-pressed": String(
+            (state.filters.topic || "") === folderValue,
+          ),
+        },
+        h("span", {}, label),
+        count !== null && count !== undefined
+          ? h("span", { class: "folder-chip-count" }, String(count))
+          : null,
+      );
+      btn.addEventListener("click", () => {
+        topicSelect.value = folderValue;
+        setFilter("topic", folderValue);
+      });
+      return btn;
+    };
+    folderBar.replaceChildren(
+      makeChip("", "All folders", null),
+      ...topicCounts.map((t) =>
+        makeChip(t.name, t.name, t.question_count ?? 0)
+      ),
+    );
+    folderBar.hidden = false;
+    syncFilterVisuals();
+  }
+
   function renderList() {
+    syncFilterVisuals();
     const filtered = Object.entries(state.filters).some(([k, v]) =>
       k !== "sort" && v !== "" && v !== false
     );
@@ -535,6 +628,11 @@ export function renderQuestionBank(container) {
 
   function closePreview() {
     state.selectedId = null;
+    for (const tr of tbody.children) {
+      tr.classList.remove("sel");
+      const btn = tr.querySelector(".qlink");
+      if (btn) btn.setAttribute("aria-pressed", "false");
+    }
     preview.hidden = true;
     preview.replaceChildren();
   }
@@ -565,6 +663,24 @@ export function renderQuestionBank(container) {
   }
 
   function renderPreview(q) {
+    const closeBtn = h(
+      "button",
+      {
+        class: "btn small ghost preview-close",
+        id: "qb-preview-close",
+        type: "button",
+        "aria-label": "Close preview",
+        title: "Close preview",
+      },
+      "✕",
+    );
+    closeBtn.addEventListener("click", closePreview);
+    const previewBar = h(
+      "div",
+      { class: "preview-bar" },
+      h("span", { class: "preview-bar-title" }, "Question preview"),
+      closeBtn,
+    );
     const edit = h("a", {
       class: "btn small",
       href: `#/questions/edit/${q.id}`,
@@ -585,6 +701,7 @@ export function renderQuestionBank(container) {
     );
     del.addEventListener("click", () => deleteQuestion(q));
     preview.replaceChildren(
+      previewBar,
       ...questionView(q),
       h("div", { class: "preview-actions" }, edit, toggle, del),
     );
@@ -704,7 +821,21 @@ export function renderQuestionBank(container) {
     const offPage = n - onPage;
     bulkOff.textContent = offPage > 0 ? `· ${offPage} not on this page` : "";
 
-    const edit = h("button", { class: "btn small", type: "button" }, "Edit…");
+    const createExam = h(
+      "button",
+      {
+        class: "btn small",
+        type: "button",
+        id: "qb-bulk-create-exam",
+      },
+      "Create exam",
+    );
+    createExam.addEventListener("click", createExamFromSelected);
+    const edit = h(
+      "button",
+      { class: "btn small ghost", type: "button" },
+      "Edit…",
+    );
     edit.addEventListener("click", openBulkEdit);
     const folder = h(
       "button",
@@ -739,7 +870,19 @@ export function renderQuestionBank(container) {
       "Clear",
     );
     clear.addEventListener("click", clearSelection);
-    bulkActions.append(edit, folder, toExam, offExam, toggle, clear);
+    if (state.filters.archived) {
+      bulkActions.append(edit, folder, toExam, offExam, toggle, clear);
+    } else {
+      bulkActions.append(
+        createExam,
+        edit,
+        folder,
+        toExam,
+        offExam,
+        toggle,
+        clear,
+      );
+    }
 
     if (pageIds.length > 0 && onPage === pageIds.length && n < state.total) {
       const all = h(
@@ -781,7 +924,10 @@ export function renderQuestionBank(container) {
       const pages = Math.max(1, Math.ceil(total / SELECT_PAGE));
       for (let page = 1; page <= pages; page++) {
         const res = await questionBank.list(filtersFor(page, SELECT_PAGE));
-        for (const item of res.items) ids.push(item.id);
+        for (const item of res.items) {
+          ids.push(item.id);
+          state.byId.set(item.id, item);
+        }
         if (res.items.length < SELECT_PAGE) break;
       }
       for (const id of ids) state.selected.add(id);
@@ -840,6 +986,30 @@ export function renderQuestionBank(container) {
       bulkNote.textContent = errorText(err);
       toast(errorText(err), "error");
     }
+  }
+
+  function createExamFromSelected() {
+    const ids = [...state.selected];
+    if (ids.length === 0) return;
+    if (ids.length > 200) {
+      toast("An exam can hold at most 200 questions.", "warn");
+      return;
+    }
+    const payload = ids.map((id) => {
+      const q = state.byId.get(id);
+      return {
+        id,
+        body: q?.body ?? "Question",
+        type: q?.type ?? "multiple_choice",
+        weight: q?.default_weight ?? q?.weight ?? 1,
+      };
+    });
+    try {
+      sessionStorage.setItem(DRAFT_EXAM_QUESTIONS_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore storage errors */
+    }
+    location.hash = "#/exams/new";
   }
 
   /**
@@ -917,6 +1087,7 @@ export function renderQuestionBank(container) {
       clearSelection();
       await load();
       questionBank.topics().then((topics) => {
+        topicCounts = topics;
         topicNames = topics.map((t) => t.name);
         topicSelect.replaceChildren(
           h("option", { value: "" }, "All topics"),
@@ -929,6 +1100,7 @@ export function renderQuestionBank(container) {
           ),
         );
         topicSelect.value = state.filters.topic || "";
+        renderFolderBar();
       }).catch(() => {});
     } catch (err) {
       if (!ignorable(err)) toast(errorText(err), "bad");
@@ -939,12 +1111,14 @@ export function renderQuestionBank(container) {
   load();
   loadDuplicates();
   questionBank.topics().then((topics) => {
+    topicCounts = topics;
     topicNames = topics.map((t) => t.name);
     for (const t of topics) {
       topicSelect.append(
         h("option", { value: t.name }, `${t.name} (${t.question_count})`),
       );
     }
+    renderFolderBar();
   }).catch(() => {/* the filters still work without the suggestions */});
   questionBank.classLabels().then((labels) => {
     for (const l of labels) {
