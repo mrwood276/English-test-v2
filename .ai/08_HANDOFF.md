@@ -6,10 +6,10 @@
 |---|---|
 | AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
 | Task | Owner visual polish pass from live testing: move notification bell so its popover never covers/clips widgets, remove sidebar Build progress label, remove filler helper text on Dashboard & Template widgets, and fix misaligned Test code status pill. |
-| Completed | Moved `#notif-bell` into a clean top-right `<header class="topbar">` with right-aligned `.notif-panel`; removed `[data-build]` note under sidebar profile; trimmed filler copy on Dashboard empty states and Exam Editor header / Template card (keeping refusal note only when disabled); aligned Test code input, `Make a new one`, and status pill onto one clean `.code-card-row`. |
-| Files changed | `frontend/assets/js/teacher/screens/{shell,dashboard,examEditor}.js`, `frontend/assets/css/{teacher,questions}.css`, `frontend/tests/{teacher_e2e,notifications_e2e}.py`, `.ai/{04,07,08}.md`. |
+| Completed | Moved `#notif-bell` into a clean top-right `<header class="topbar">` with right-aligned `.notif-panel`; removed `[data-build]` note under sidebar profile; trimmed filler copy on Dashboard empty states and Exam Editor header / Template card (keeping refusal note only when disabled); aligned Test code input, `Make a new one`, and status pill onto one clean `.code-card-row`; fixed `sw.js` (`eng-test-student-v2.3`) with a strict student-asset allowlist + `?v=20261210` on `teacher/index.html` CSS so stale SW caches never serve old teacher CSS; removed `.main`/`.monitor-layout`/`.qcell` desktop width caps for full-width spacious layouts. |
+| Files changed | `frontend/sw.js`, `frontend/teacher/index.html`, `frontend/assets/js/teacher/screens/{shell,dashboard,examEditor}.js`, `frontend/assets/css/{teacher,questions,results}.css`, `frontend/tests/{teacher_e2e,notifications_e2e}.py`, `.ai/{04,07,08}.md`. |
 | Database/config changes | None. |
-| Tests | `deno lint` clean (106 files); `teacher_e2e` (37), `dashboard_e2e` (37), `notifications_e2e` (32), `exams_e2e` (106), `question_bank_e2e` (178) all PASS; `a11y_check.py` 0 serious/critical violations; desktop & mobile screenshots inspected. |
+| Tests | `deno lint` clean (106 files); `teacher_e2e` (37), `dashboard_e2e` (37), `notifications_e2e` (32), `exams_e2e` (106), `question_bank_e2e` (178), `student_e2e` (92), `monitor_e2e` (36) all PASS; `a11y_check.py` 0 serious/critical violations; `1920×1000`, `1440×900`, and `390×844` screenshots verified. |
 | Open tasks | Push `ai-development` and merge into `publish` when owner approves. |
 | Next recommended task | Owner review & deploy approval, then next requested polish area. |
 

@@ -34,7 +34,7 @@
 .grade-questions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .grade-questions .btn { display: inline-flex; align-items: center; gap: 8px; }
 .grade-questions .btn.on { border-color: var(--pen); color: var(--pen); background: var(--pen-tint); }
-.grade-side { position: sticky; top: 18px; max-width: none; overflow: hidden; }
+.grade-side { position: sticky; top: 72px; max-width: none; overflow: hidden; }
 .grade-side h2 { font-size: 14px; }
 .grade-main { display: flex; flex-direction: column; gap: 14px; }
 .grade-main .card { max-width: none; }
@@ -88,7 +88,7 @@
 }
 .prog-track i { display: block; height: 100%; background: var(--pen); border-radius: 999px; transition: width var(--t-med) var(--ease-out); }
 .exit-warn { color: var(--warn-ink, #8a6a00); font-weight: 700; font-variant-numeric: tabular-nums; }
-.monitor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 720px; }
+.monitor-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: none; }
 .monitor-layout .card { max-width: none; }
 .monitor-events { max-height: 420px; }
 

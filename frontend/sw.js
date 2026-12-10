@@ -7,7 +7,7 @@
  * All *.supabase.co API/storage requests bypass the cache completely.
  */
 
-const CACHE_NAME = "eng-test-student-v2.2";
+const CACHE_NAME = "eng-test-student-v2.3";
 
 const PRECACHE_URLS = [
   "./",
@@ -52,19 +52,22 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+const STUDENT_ASSET_PATHS = new Set(
+  PRECACHE_URLS.map((p) => new URL(p, self.location.href).pathname),
+);
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Only handle same-origin student shell requests. Cross-origin requests (Supabase API/storage,
-  // Google Fonts) must bypass the service worker so CSP connect-src never blocks font stylesheets,
-  // and the teacher/admin app is never cached by the student shell.
+  // Strict allowlist: only handle the student shell's own precached paths.
+  // All teacher assets (/teacher/, /assets/css/teacher.css, /assets/js/teacher/*),
+  // API calls, and cross-origin requests bypass the service worker completely so
+  // stale student-SW caches can never serve outdated teacher CSS/JS after a deploy.
   if (
     url.origin !== self.location.origin ||
-    url.pathname.includes("/functions/") ||
-    url.pathname.startsWith("/teacher") ||
-    url.pathname.includes("/teacher/")
+    !STUDENT_ASSET_PATHS.has(url.pathname)
   ) {
     return;
   }

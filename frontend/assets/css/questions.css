@@ -149,7 +149,7 @@
 .qtable tbody tr:hover td { background: #f8faff; }
 .qtable tr.sel td { background: var(--pen-tint); }
 .qtable tr.sel:hover td { background: var(--pen-tint); }
-.qcell { max-width: 380px; }
+.qcell { max-width: none; }
 .qcell small { display: block; color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
 .qlink {
   display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0;
