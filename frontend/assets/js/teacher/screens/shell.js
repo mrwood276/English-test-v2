@@ -1,7 +1,6 @@
 import { h, initials, mount } from "../../shared/dom.js";
 import { icon } from "../../shared/icons.js";
 import { startRouter } from "../router.js";
-import { APP_BUILD } from "../../core/config.js";
 import { results } from "../api/results.js";
 import { notifications } from "../api/notifications.js";
 
@@ -285,6 +284,7 @@ export function renderShell(root, ctx) {
     ),
   );
   const content = h("main", { class: "main", id: "content", tabindex: "-1" });
+  const bell = buildBell();
 
   mount(
     root,
@@ -300,7 +300,6 @@ export function renderShell(root, ctx) {
           { class: "brand" },
           h("span", { class: "bubble" }, "E"),
           "English Daily Test",
-          buildBell(),
         ),
         nav,
         h(
@@ -314,13 +313,13 @@ export function renderShell(root, ctx) {
             h("div", { class: "hint" }, ROLE_LABEL[user.role] || user.role),
           ),
         ),
-        h(
-          "div",
-          { class: "build hint", "data-build": "" },
-          `Build: ${APP_BUILD}`,
-        ),
       ),
-      content,
+      h(
+        "div",
+        { class: "shell-body" },
+        h("header", { class: "topbar" }, bell),
+        content,
+      ),
     ),
   );
 

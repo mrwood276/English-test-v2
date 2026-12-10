@@ -129,7 +129,7 @@ with sync_playwright() as pw:
           page.inner_text(".list-status"))
     check("the dashboard offers a new exam", page.query_selector("a:has-text('New exam')") is not None)
     check("shows the role in the menu", "Admin" in page.inner_text(".me"))
-    check("the build label is shown", "Build:" in page.inner_text("[data-build]"))
+    check("no developer build progress label is shown under the profile", page.query_selector("[data-build]") is None)
     check("menu has the nine sections", len(page.query_selector_all(".nav > *")) == 9)
     check("every menu item leads somewhere: dashboard, questions, exams, grading, results, monitor, accounts, audit, backups",
           len(page.query_selector_all(".nav span.item")) == 0 and len(page.query_selector_all(".nav a")) == 9,

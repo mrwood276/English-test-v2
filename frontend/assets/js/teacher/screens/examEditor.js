@@ -220,11 +220,12 @@ export function renderExamEditor(container, _ctx, match) {
   // TASK-032: the template checkbox is only offered when it is safe to make one. syncTemplate()
   // (below) decides and says why not; the server refuses the same three states.
   const templateBox = h("input", { type: "checkbox", id: "ee-template" });
-  const templateNote = h(
-    "p",
-    { class: "hint", id: "ee-template-note", style: "margin:0" },
-    "Templates appear in the list with a filter and can be duplicated each term.",
-  );
+  const templateNote = h("p", {
+    class: "hint",
+    id: "ee-template-note",
+    style: "margin:0",
+    hidden: true,
+  });
   templateBox.addEventListener("change", () => {
     state.is_template = templateBox.checked;
     markDirty();
@@ -1049,16 +1050,18 @@ export function renderExamEditor(container, _ctx, match) {
       templateBox.checked = false;
       state.is_template = false;
       templateNote.textContent =
-        "This exam is open. Close it first; a template is a draft you duplicate each term.";
+        "This exam is open. Close it first to save as a template.";
+      templateNote.hidden = false;
     } else if (attempts > 0) {
       templateBox.checked = false;
       state.is_template = false;
       templateNote.textContent =
-        "Students have already joined this exam, so it cannot become a template. Duplicate it and save the copy as a template.";
+        "Already has attempts. Duplicate it to save a copy as a template.";
+      templateNote.hidden = false;
     } else {
       templateBox.checked = state.is_template;
-      templateNote.textContent =
-        "Templates appear in the list with a filter and can be duplicated each term.";
+      templateNote.textContent = "";
+      templateNote.hidden = true;
     }
   }
 
@@ -1650,11 +1653,6 @@ export function renderExamEditor(container, _ctx, match) {
         "div",
         {},
         h("h1", {}, state.id ? "Edit exam" : "New exam"),
-        h(
-          "p",
-          { class: "sub" },
-          "Save as a draft anytime, or use Save & Open exam when students are ready to join.",
-        ),
       ),
       h(
         "div",
@@ -1695,14 +1693,15 @@ export function renderExamEditor(container, _ctx, match) {
           "Test code",
           h(
             "div",
-            { class: "row" },
+            { class: "code-card-body" },
+            h("span", { class: "lbl" }, "Students type this code to join"),
             h(
               "div",
-              { class: "grow" },
-              field("Students type this code to join", codeInput),
-              h("div", { class: "row gap" }, codeStatus),
+              { class: "code-card-row" },
+              codeInput,
+              newCodeBtn,
+              h("div", { class: "row gap code-status-wrap" }, codeStatus),
             ),
-            newCodeBtn,
           ),
         ),
         card(

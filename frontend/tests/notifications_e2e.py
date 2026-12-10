@@ -52,6 +52,8 @@ with sync_playwright() as pw:
     page.click("#notif-bell")
     page.wait_for_selector(".notif-panel:not([hidden])")
     check("the bell opens", page.get_attribute("#notif-bell", "aria-expanded") == "true")
+    check("the open notification panel fits inside the viewport without clipping",
+          page.evaluate("(() => { const r = document.querySelector('.notif-panel').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight; })()"))
     check("opening marked it read on the server",
           [c["action"] for c in srv.notif_calls] == ["list", "mark_read"], str(srv.notif_calls))
     check("the panel says everything is read now", "all read" in page.inner_text(".notif-head"))

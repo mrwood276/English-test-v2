@@ -1,5 +1,15 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued 4) — Notification Bell Top-Right Placement, Copy De-clutter & Test Code Alignment
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Owner-requested UI/UX fixes:**
+  1. **Notification Bell moved to top-right `.topbar` (`shell.js`, `teacher.css`)**: separated `.bell-wrap` from the narrow left `.side .brand` header into a sticky top-right utility bar above `<main>` (`.shell-body > header.topbar`), anchoring `.notif-panel` to `right: 0` so the dropdown never clips or covers left/main page widgets on desktop or mobile.
+  2. **Removed sidebar `"Build: Phase 7…"` progress note (`shell.js`, `teacher.css`, `teacher_e2e.py`)**: cleaned the bottom of the sidebar under the user profile.
+  3. **Removed unnecessary widget helper copy (`dashboard.js`, `examEditor.js`)**: trimmed filler explanations on Dashboard empty cards (`noOpenCard`, `Needs your attention`, `Recent exams`), hid the Exam Editor `Template` card hint unless the checkbox is disabled (open exam / has attempts), and removed the redundant Exam Editor header subtitle.
+  4. **Fixed `"Test code"` card layout (`examEditor.js`, `questions.css`)**: aligned the code input, `Make a new one` button, and `Code is available` status pill neatly onto one left-aligned `.code-card-row`.
+- **Verification:** `deno fmt --check` & `deno lint` clean (106 files); `teacher_e2e.py` (37), `dashboard_e2e.py` (37), `notifications_e2e.py` (32, including viewport-bounds check), `exams_e2e.py` (106), `question_bank_e2e.py` (178) all PASS; `a11y_check.py` 0 serious/critical violations; visual screenshots inspected on desktop (`1440×900`) and mobile (`390×844`).
+
 ## 2026-12-10 (continued 3) — Full Folder System Rework (DB + Edge + Question Bank + Editor + Import + Exam Editor)
 - Agent: Google Antigravity.
 - Branch: `ai-development`.

@@ -275,11 +275,6 @@ export function renderDashboard(container, { onSignOut }) {
       { class: "card now-empty", "aria-label": "No exam open" },
       h("h2", {}, "No exam is open right now"),
       h(
-        "p",
-        { class: "hint" },
-        "Open one from Exams, or create a new one for today\u2019s class.",
-      ),
-      h(
         "div",
         { style: "margin-top:12px" },
         h(
@@ -352,7 +347,7 @@ export function renderDashboard(container, { onSignOut }) {
         h(
           "p",
           { class: "hint" },
-          "Nothing needs you right now. New essays and suspicious sessions appear here.",
+          "Nothing needs you right now.",
         ),
       ];
     }
@@ -374,7 +369,7 @@ export function renderDashboard(container, { onSignOut }) {
         h(
           "p",
           { class: "hint" },
-          "No exam has been taken yet. Finished tests appear here.",
+          "No exam has been taken yet.",
         ),
       ];
     }

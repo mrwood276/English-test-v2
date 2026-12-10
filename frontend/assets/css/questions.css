@@ -466,7 +466,10 @@
   .picker-list.chosen .picker-item .pos { margin-left: 2px; }
 }
 .weight-input { width: 70px; min-height: 0; padding: 4px 8px; }
-.code-input { max-width: 200px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+.code-input { width: 170px; max-width: 100%; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+.code-card-body { display: grid; gap: 6px; }
+.code-card-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.code-status-wrap { justify-content: flex-start; margin: 0; }
 .field .pill { margin-bottom: 4px; }
 .summary-list .tgl { display: flex; align-items: center; gap: 8px; font-size: 13.5px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .summary-list .tgl:last-child { border-bottom: 0; }

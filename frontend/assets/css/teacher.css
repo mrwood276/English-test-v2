@@ -27,7 +27,7 @@
   width: 244px; flex: none; background: var(--card); border-right: 1px solid var(--line);
   padding: 18px 14px; display: flex; flex-direction: column;
 }
-.side .brand { margin: 0 4px 20px; padding-right: 46px; min-height: 38px; }
+.side .brand { margin: 0 4px 20px; min-height: 38px; }
 .nav { display: flex; flex-direction: column; gap: 3px; }
 .nav a, .nav span.item {
   display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px;
@@ -48,7 +48,13 @@
   border: 1.5px solid #cbd9f9; color: var(--pen);
   display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none;
 }
-.main { flex: 1; min-width: 0; padding: 28px 34px; max-width: 1280px; }
+.shell-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  height: 54px; padding: 0 34px; display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+  background: var(--card); border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 30;
+}
+.main { flex: 1; min-width: 0; width: 100%; padding: 24px 34px 32px; max-width: 1280px; }
 /* Programmatic route focus on <main tabindex="-1"> moves screen-reader focus without painting a full-height outline bar. */
 .main[tabindex="-1"]:focus { outline: none; }
 .main h1 { font-size: 27px; letter-spacing: -0.02em; font-weight: 750; line-height: 1.2; }
@@ -70,7 +76,7 @@
     gap: 8px 14px; padding: 10px 14px 8px; position: sticky; top: 0; z-index: 10;
     box-shadow: 0 2px 10px rgba(22, 35, 59, 0.05);
   }
-  .side .brand { grid-column: 1; margin: 0; padding-right: 48px; min-width: 0; min-height: 38px; }
+  .side .brand { grid-column: 1; margin: 0; min-width: 0; min-height: 38px; }
   .me { grid-column: 2; grid-row: 1; margin: 0; padding: 0; border: 0; min-width: 0; }
   .nav {
     grid-column: 1 / -1; grid-row: 2; width: auto; flex-direction: row; flex-wrap: nowrap;
@@ -79,20 +85,20 @@
   .nav::-webkit-scrollbar { display: none; }
   .nav a, .nav span.item { flex: none; padding: 8px 11px; font-size: 13.5px; min-height: 38px; }
   .nav .icon svg { width: 16px; height: 16px; }
-  .main { padding: 20px 16px 28px; }
+  .topbar {
+    height: auto; padding: 10px 16px 0; position: static;
+    background: transparent; border-bottom: 0;
+  }
+  .main { padding: 12px 16px 28px; }
 }
 
 /* Long names and messages wrap instead of pushing the page sideways. */
 .main h1, .me strong, .login h1, .notice, .card { overflow-wrap: anywhere; }
 .me > div { min-width: 0; }
 
-.build { margin: 10px 4px 0; font-size: 11.5px; color: var(--ink-2); opacity: 0.85; }
-@media (max-width: 760px) { .build { display: none; } }
-
 /* ---------- Notification bell (TASK-015, DEC-017) ---------- */
-/* The bell lives at the end of the brand row, outside the menu, with clear padding so it never overlaps the title. */
-.brand { position: relative; }
-.bell-wrap { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 40; }
+/* Anchored at the top-right of the workspace topbar so the popover drops cleanly down the right edge and never clips or covers widgets. */
+.bell-wrap { position: relative; z-index: 40; }
 .bell-btn {
   position: relative; display: grid; place-items: center; width: 38px; height: 38px;
   border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); color: var(--ink-2);
@@ -107,9 +113,9 @@
   border: 2px solid var(--card); font-variant-numeric: tabular-nums;
 }
 .notif-panel {
-  position: absolute; top: 46px; left: 0; width: 380px; max-width: calc(100vw - 24px);
+  position: absolute; top: 46px; right: 0; left: auto; width: 380px; max-width: calc(100vw - 24px);
   background: var(--card); border: 1.5px solid var(--line); border-radius: var(--radius-m);
-  box-shadow: var(--shadow-lg); overflow: hidden;
+  box-shadow: var(--shadow-lg); overflow: hidden; z-index: 50;
 }
 .notif-head { display: flex; align-items: baseline; gap: 10px; padding: 13px 16px 11px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .notif-head .hint { margin-left: auto; margin-top: 0; }
@@ -134,8 +140,7 @@
 .notif-empty { padding: 20px 16px; color: var(--ink-2); font-size: 14px; text-align: center; }
 .notif-foot { padding: 9px 16px; border-top: 1px solid var(--line); font-size: 12px; background: var(--paper); }
 @media (max-width: 760px) {
-  .bell-wrap { right: 2px; }
-  .notif-panel { position: fixed; left: 12px; right: 12px; top: 58px; bottom: auto; width: auto; }
+  .notif-panel { position: fixed; left: 12px; right: 12px; top: 64px; bottom: auto; width: auto; }
 }
 
 /* ---------- Dashboard (mockup 5) ---------- */
