@@ -3,8 +3,10 @@
   --ink: #16233b;          /* main text */
   --ink-2: #4f5d78;        /* secondary text */
   --paper: #f7f9fc;        /* page background */
+  --paper-2: #eef2f8;      /* recessed surface / desktop backdrop */
   --card: #ffffff;
   --line: #dce3ef;
+  --line-strong: #c2cde0;  /* interactive hover border */
   --pen: #2457d6;          /* ballpoint blue: actions and answers */
   --pen-tint: #e8effd;
   --pen-strong: #1b45ad;
@@ -22,6 +24,17 @@
   --radius-m: 14px;
   --radius-l: 20px;
   --tap: 44px;             /* minimum touch target */
+
+  /* Tactile paper elevation */
+  --shadow-xs: 0 1px 2px rgba(22, 35, 59, 0.05);
+  --shadow-sm: 0 2px 8px rgba(22, 35, 59, 0.06), 0 1px 2px rgba(22, 35, 59, 0.04);
+  --shadow-md: 0 8px 24px rgba(22, 35, 59, 0.08), 0 2px 6px rgba(22, 35, 59, 0.04);
+  --shadow-lg: 0 18px 42px rgba(22, 35, 59, 0.16), 0 4px 12px rgba(22, 35, 59, 0.06);
+
+  /* Calm, responsive motion tokens */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 140ms;
+  --t-med: 220ms;
 }
 
 /* Contrast verification (TASK-034, INS-07/08/09, ISSUE-051/052/053)

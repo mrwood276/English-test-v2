@@ -1,5 +1,21 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued) — UI/UX Audit & Tactile Answer-Sheet Polish (`ui-ux-pro-max` + `design-taste-frontend`)
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Visual & DOM audit defects caught and fixed across desktop (1440/1280) and mobile (390×844):**
+  1. **Sidebar notification bell overlap (`teacher.css`)**: expanded desktop sidebar to `244px` and reserved right padding on `.side .brand` so the bell never overlaps `"English Daily Test"` on desktop or collides with the avatar badge on mobile.
+  2. **Programmatic focus bar on `<main>` (`teacher.css`)**: suppressed the full-height blue left-edge outline painted on `.main[tabindex="-1"]:focus` after route transitions while preserving `:focus-visible` on all interactive controls.
+  3. **Question Bank blank preview column (`questions.css`)**: added `.qb-layout:has(> .preview[hidden]) { grid-template-columns: minmax(0, 1fr); }` so the table aligns edge-to-edge with the toolbar & duplicate banner when no preview is open, and right-aligned `th.col-action`.
+  4. **Tiny `A-`/`A+` touch targets on student exam screen (`student.css`)**: enlarged `.font-btn` from `27×21px` to `38×36px` with `6px` gap; raised `.input-toggle` to `38px` and `.pts .bubble.as-btn` to `38×38px`.
+  5. **Mobile dashboard button alignment (`teacher.css`)**: increased specificity of `.now-l .row.now-actions` so action buttons align left under the big code on phones.
+  6. **Student Join stray vertical scroll & competing CTA (`index.html`, `student.css`)**: removed extra 40px wrapper div around `#teacherLink`, restyled `.teacher-link` as a calm ghost pill on desktop so `"Start test"` is the single clear primary CTA, and framed `.phone` cleanly against `--paper-2` on desktop.
+  7. **Cohesive design-system refinement (`tokens.css`, `base.css`, `teacher.css`, `questions.css`, `results.css`, `student.css`)**: added elevation (`--shadow-xs..lg`) and motion tokens (`--ease-out`, `--t-fast`, `--t-med`), elevated Teacher Sign-in card, refined reading passage accent rail & timer pill, tactile hover/active feedback respecting `prefers-reduced-motion`, tinted table headers, backdrop-blurred dialogs, and `tabular-nums` alignment — preserving 100% WCAG AA contrast and zero external dependencies.
+- **Verification:**
+  - All **14 Playwright E2E suites (861 checks)** PASS (`teacher` 37, `dashboard` 37, `question_bank` 163, `question_editor` 89, `media` 34, `question_import` 43, `exams` 98, `student` 92, `results` 87, `monitor` 36, `audit` 26, `backups` 42, `accounts` 46, `notifications` 31).
+  - **`a11y_check.py`**: 0 serious/critical violations (join, exam, result, dashboard).
+  - Before/after visual inspection across 9 desktop & mobile screenshots: 0 horizontal overflow, 0 unintended vertical scroll on Join/Login, 0 tiny touch targets on student screens.
+
 ## 2026-12-10 — Broadcast Backend/SQL, Student Audio Persistence, Service Worker Isolation & E2E Flake Fix
 - Agent: Google Antigravity.
 - Branch: `ai-development`.
