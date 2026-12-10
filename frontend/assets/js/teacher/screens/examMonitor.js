@@ -8,6 +8,7 @@ import {
   liveStatusPill,
   minutesSelect,
 } from "../components/resultBits.js";
+import { openProjectorDialog } from "../components/projectorDialog.js";
 
 const errorText = (err) =>
   err.message || "Something went wrong. Please try again.";
@@ -146,10 +147,37 @@ function renderActiveExams(container) {
 }
 
 function renderExamSessions(container, examId) {
-  const state = { requestId: 0, timer: null };
+  const state = { requestId: 0, timer: null, latest: null };
   const title = h("h1", {}, "Monitor");
   const subtitle = h("p", { class: "sub" }, "Loading…");
   const actions = h("div", { class: "head-actions" });
+  const projectorBtn = h(
+    "button",
+    {
+      class: "btn small",
+      type: "button",
+      id: "monitor-projector-btn",
+      title: "Open fullscreen projector view with QR code",
+    },
+    icon("qr"),
+    "Projector / QR",
+  );
+  projectorBtn.addEventListener("click", () => {
+    if (!state.latest) return;
+    openProjectorDialog({
+      title: state.latest.title,
+      code: state.latest.code,
+      joined: state.latest.joined,
+      working: state.latest.working,
+      onRefresh: async () => {
+        const ov = await results.overview(examId);
+        return {
+          joined: (ov?.rows ?? []).length,
+          working: ov?.summary?.in_progress ?? 0,
+        };
+      },
+    });
+  });
   // Built once and re-appended on every load, so the minutes a teacher picked survive the refresh.
   // The exam-wide twin of BR-11: a class that started late gets five more minutes in one action.
   const addAllMinutes = minutesSelect({ id: "monitor-add-all", value: 5 });
@@ -318,9 +346,18 @@ function renderExamSessions(container, examId) {
           icon("doc"),
           "Open the exam",
         ),
+        exam.access_code ? projectorBtn : null,
         broadcastBtn,
         addAll,
       );
+      state.latest = exam.access_code
+        ? {
+          title: exam.title,
+          code: exam.access_code,
+          joined: rows.length,
+          working: summary.in_progress || 0,
+        }
+        : null;
       // Nobody working means nothing to give time to; the button says why instead of failing.
       const working = summary.in_progress || 0;
       addAllBtn.disabled = working === 0;

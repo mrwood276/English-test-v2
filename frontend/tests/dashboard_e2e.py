@@ -116,7 +116,23 @@ with sync_playwright() as pw:
           and "Nothing needs you right now" not in attention
           and "No exam has been taken yet" not in recent)
 
-    # ---------- actions: clipboard works; the dangerous ones ask first and can be cancelled ----------
+    # ---------- actions: projector QR, clipboard works; dangerous ones ask first and can be cancelled ----------
+    check("the open card offers Projector / QR",
+          page.query_selector(".now button[data-projector]") is not None)
+    page.click(".now button[data-projector]")
+    page.wait_for_selector("dialog.projector-dialog[open]")
+    check("projector dialog renders a scannable QR SVG",
+          page.query_selector("dialog.projector-dialog .qr-svg path") is not None)
+    check("projector dialog shows the big code and join URL",
+          page.inner_text("dialog.projector-dialog .projector-code").strip() == CODE
+          and f"?code={CODE}" in page.inner_text("dialog.projector-dialog .projector-url"))
+    check("projector dialog shows live joined and working counts",
+          "4 joined" in page.inner_text("dialog.projector-dialog .projector-live")
+          and "2 working" in page.inner_text("dialog.projector-dialog .projector-live"),
+          page.inner_text("dialog.projector-dialog .projector-live"))
+    page.click("#projector-close")
+    page.wait_for_selector("dialog.projector-dialog", state="detached")
+
     page.click(".now button:has-text('Copy code')")
     page.wait_for_selector(".toast")
     check("copying the code confirms it", "Test code copied." in page.inner_text(".toasts"))

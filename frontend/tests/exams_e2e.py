@@ -529,11 +529,19 @@ with sync_playwright() as pw:
     page.wait_for_selector("dialog.exam-opened-dialog[open]")
     opened_text = page.inner_text("dialog.exam-opened-dialog")
     opened_code = page.inner_text("dialog.exam-opened-dialog .opened-code").strip()
-    check("Save & Open opens the exam and shows the join code dialog",
+    check("Save & Open opens the exam and shows the join code dialog with inline QR",
           "Exam is open" in opened_text and len(opened_code) == 6
-          and page.is_visible("dialog.exam-opened-dialog .opened-url"),
+          and page.is_visible("dialog.exam-opened-dialog .opened-url")
+          and page.query_selector("dialog.exam-opened-dialog .opened-qr-box .qr-svg path") is not None
+          and page.is_visible("#ee-opened-projector"),
           opened_text[:200])
-    page.click("dialog.exam-opened-dialog button:has-text('Done')")
+    page.click("#ee-opened-projector")
+    page.wait_for_selector("dialog.projector-dialog[open]")
+    check("Projector / QR button from opened dialog launches full projector modal",
+          page.query_selector("dialog.projector-dialog .qr-svg path") is not None
+          and page.inner_text("dialog.projector-dialog .projector-code").strip() == opened_code)
+    page.click("#projector-close")
+    page.wait_for_selector("dialog.projector-dialog", state="detached")
     page.wait_for_function("document.querySelector('dialog.exam-opened-dialog') === null")
     page.goto(BASE + "#/exams")
     page.wait_for_selector(".qtable")

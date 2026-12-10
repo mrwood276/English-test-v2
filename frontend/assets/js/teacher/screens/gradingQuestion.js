@@ -10,6 +10,38 @@ const errorText = (err) =>
   err.message || "Something went wrong. Please try again.";
 const ignorable = (err) => err instanceof SessionExpiredError;
 
+const FEEDBACK_PRESETS = [
+  "Clear and accurate",
+  "Good idea, check grammar",
+  "Check verb tense",
+  "Needs more detail",
+  "Incomplete answer",
+];
+
+function quickScoreChoices(maxPoints) {
+  const max = Number(maxPoints);
+  if (!Number.isFinite(max) || max <= 0) return [];
+  const whole = Number.isInteger(max) && max >= 1 && max <= 10;
+  const snap = (v) => (whole ? Math.round(v) : Math.round(v * 2) / 2);
+  // Reserve 0 and Full first so intermediate percentages never mask the Full label on small weights.
+  const reserved = new Map([
+    [0, "0"],
+    [max, "Full"],
+  ]);
+  for (
+    const [label, val] of [["50%", snap(max * 0.5)], ["75%", snap(max * 0.75)]]
+  ) {
+    if (!reserved.has(val) && val > 0 && val < max) reserved.set(val, label);
+  }
+  return [...reserved.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([val, label]) => ({
+      label: `${label} (${fmtPoints(val)})`,
+      shortLabel: label,
+      value: val,
+    }));
+}
+
 /**
  * Grade essays (mockup 13): one question for every student, in order, with the guide above the answer
  * and the points as answer-sheet bubbles. "Save and next student" moves to the next ungraded answer.
@@ -26,7 +58,19 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
 
   const title = h("h1", {}, "Grade essays");
   const subtitle = h("p", { class: "sub" }, "Loading…");
-  const progressText = h("span", { class: "hint" }, "");
+  const progressBarFill = h("i", { style: "width:0%" });
+  const progressLabel = h("span", { class: "hint" }, "");
+  const progressText = h(
+    "span",
+    { class: "grade-prog-wrap", id: "grade-progress" },
+    h(
+      "span",
+      { class: "grade-prog-track", "aria-hidden": "true" },
+      progressBarFill,
+    ),
+    progressLabel,
+  );
+  let activeSave = null;
   const pickerRow = h("div", { class: "grade-questions" });
   const studentList = h("div", { class: "picker-list" });
   const sideCard = h(
@@ -96,11 +140,62 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
   function renderProgress() {
     const q = state.questions.find((x) => x.question_id === state.questionId);
     if (!q) {
-      progressText.textContent = "";
+      progressLabel.textContent = "";
+      progressBarFill.style.width = "0%";
+      progressText.hidden = true;
       return;
     }
-    progressText.textContent = `${q.graded} of ${q.taken} graded`;
+    const pct = q.taken > 0 ? Math.round((q.graded / q.taken) * 100) : 0;
+    progressBarFill.style.width = `${pct}%`;
+    progressLabel.textContent = `${q.graded} of ${q.taken} graded`;
+    progressText.hidden = false;
   }
+
+  function stepStudent(delta) {
+    const students = (state.queue && state.queue.students) || [];
+    if (students.length <= 1) return;
+    const idx = students.findIndex((x) => x.session_id === state.selected);
+    const nextIdx = idx === -1
+      ? 0
+      : (idx + delta + students.length) % students.length;
+    state.selected = students[nextIdx].session_id;
+    renderSide();
+    renderPanel();
+  }
+
+  function onKeydown(e) {
+    if (!panel.isConnected) {
+      document.removeEventListener("keydown", onKeydown);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      if (activeSave) {
+        e.preventDefault();
+        activeSave();
+      }
+      return;
+    }
+    if (e.altKey && e.key === "ArrowLeft") {
+      e.preventDefault();
+      stepStudent(-1);
+      return;
+    }
+    if (e.altKey && e.key === "ArrowRight") {
+      e.preventDefault();
+      stepStudent(1);
+      return;
+    }
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (e.key === "[") {
+      e.preventDefault();
+      stepStudent(-1);
+    } else if (e.key === "]") {
+      e.preventDefault();
+      stepStudent(1);
+    }
+  }
+  document.addEventListener("keydown", onKeydown);
 
   function studentRow(student) {
     const _waiting = !student.graded;
@@ -183,6 +278,7 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
     const student = students.find((x) => x.session_id === state.selected) ||
       students[0];
     if (!student) {
+      activeSave = null;
       panel.replaceChildren(
         h(
           "div",
@@ -228,6 +324,32 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
       value: student.graded ? student.points : (student.is_blank ? 0 : null),
       name: "grade",
     });
+    const quickScores = quickScoreChoices(student.max_points);
+    const quickScoreRow = quickScores.length > 0
+      ? h(
+        "div",
+        {
+          class: "grade-presets",
+          id: "grade-quick-scores",
+          "aria-label": "Quick scores",
+        },
+        h("span", { class: "hint" }, "Quick:"),
+        ...quickScores.map((preset) => {
+          const btn = h(
+            "button",
+            {
+              class: "quick-chip",
+              type: "button",
+              "data-quick-score": String(preset.value),
+            },
+            preset.label,
+          );
+          btn.addEventListener("click", () => picker.set(preset.value));
+          return btn;
+        }),
+      )
+      : null;
+
     const comment = h("textarea", {
       class: "ta",
       rows: "2",
@@ -235,6 +357,33 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
       placeholder: "Comment for the student (optional)",
     });
     if (student.feedback) comment.value = student.feedback;
+
+    const feedbackChips = h(
+      "div",
+      {
+        class: "feedback-chips",
+        id: "grade-feedback-chips",
+        "aria-label": "Quick feedback",
+      },
+      ...FEEDBACK_PRESETS.map((phrase) => {
+        const chip = h(
+          "button",
+          { class: "quick-chip", type: "button" },
+          phrase,
+        );
+        chip.addEventListener("click", () => {
+          const cur = comment.value.trim();
+          if (!cur) {
+            comment.value = `${phrase}.`;
+          } else if (!cur.toLowerCase().includes(phrase.toLowerCase())) {
+            const sep = /[.!?]$/.test(cur) ? " " : ". ";
+            comment.value = `${cur}${sep}${phrase}.`;
+          }
+          comment.focus();
+        });
+        return chip;
+      }),
+    );
 
     const saveBtn = h("button", {
       class: "btn",
@@ -279,6 +428,7 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
       }
     }
 
+    activeSave = save;
     saveBtn.addEventListener("click", save);
     skipBtn.addEventListener("click", () => {
       const next = nextWaiting(student.session_id);
@@ -314,14 +464,26 @@ export function renderGradingQuestion(container, _ctx, { examId }) {
         "div",
         { class: "card sec" },
         h("h2", {}, "Your grade"),
+        quickScoreRow,
         picker.el,
         h(
           "label",
           { class: "lbl spaced", for: "grade-comment" },
           "Comment for the student (optional)",
         ),
+        feedbackChips,
         comment,
-        h("div", { class: "row grade-actions" }, skipBtn, saveBtn),
+        h(
+          "div",
+          { class: "row grade-actions" },
+          h(
+            "span",
+            { class: "hint grade-shortcut-hint" },
+            "Ctrl+Enter to save & next · Alt+←/→ prev/next",
+          ),
+          skipBtn,
+          saveBtn,
+        ),
       ),
     );
     comment.focus();

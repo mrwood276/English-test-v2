@@ -4,6 +4,7 @@ import { confirmDialog, startRefresh, toast } from "../../shared/ui.js";
 import { exams } from "../api/exams.js";
 import { results } from "../api/results.js";
 import { liveStatusPill } from "../components/resultBits.js";
+import { openProjectorDialog } from "../components/projectorDialog.js";
 import { SessionExpiredError } from "../../core/auth.js";
 
 const errorText = (err) =>
@@ -97,6 +98,34 @@ export function renderDashboard(container, { onSignOut }) {
         working.map((r) => r.class_display || r.student_class).filter(Boolean),
       ),
     ];
+
+    const projectorBtn = h(
+      "button",
+      {
+        class: "btn small",
+        type: "button",
+        "data-projector": "",
+        title: "Open fullscreen projector view with QR code",
+      },
+      icon("qr"),
+      "Projector / QR",
+    );
+    projectorBtn.addEventListener("click", () => {
+      openProjectorDialog({
+        title: exam.title,
+        code: exam.access_code,
+        joined: rows.length,
+        working: working.length,
+        onRefresh: async () => {
+          const ov = await results.overview(exam.id);
+          const list = ov?.rows ?? [];
+          return {
+            joined: list.length,
+            working: list.filter(isWorking).length,
+          };
+        },
+      });
+    });
 
     const copyBtn = h(
       "button",
@@ -236,6 +265,7 @@ export function renderDashboard(container, { onSignOut }) {
         h(
           "div",
           { class: "row gap now-actions" },
+          projectorBtn,
           copyBtn,
           copyLinkBtn,
           changeBtn,

@@ -1,11 +1,13 @@
 import { h, mount } from "../../shared/dom.js";
 import { plainText } from "../../shared/rich.js";
 import { icon } from "../../shared/icons.js";
+import { qrSvgElement } from "../../shared/qr.js";
 import { debounce, toast } from "../../shared/ui.js";
 import { exams } from "../api/exams.js";
 import { questionBank } from "../api/questionBank.js";
 import { TYPE_LABEL } from "../components/questionView.js";
 import { examQuestionsDialog } from "../components/examQuestionsDialog.js";
+import { openProjectorDialog } from "../components/projectorDialog.js";
 import { enableReorder } from "../components/reorderList.js";
 import { clearLeaveGuard, setLeaveGuard } from "../guard.js";
 import { SessionExpiredError } from "../../core/auth.js";
@@ -1225,6 +1227,12 @@ export function renderExamEditor(container, _ctx, match) {
         toast(joinUrl);
       }
     });
+    const projectorBtn = h(
+      "button",
+      { class: "btn small ghost", type: "button", id: "ee-opened-projector" },
+      icon("qr"),
+      "Projector / QR",
+    );
     const monitorLink = h(
       "a",
       { class: "btn small ghost", href: `#/monitor/${id}` },
@@ -1243,15 +1251,33 @@ export function renderExamEditor(container, _ctx, match) {
       h(
         "p",
         {},
-        "Write this code on the board or share the link so students can join.",
+        "Students can scan the QR code or type this code to join.",
       ),
-      h("div", { class: "opened-code" }, code),
-      h("div", { class: "opened-url" }, joinUrl),
+      h(
+        "div",
+        { class: "opened-qr-row" },
+        h(
+          "div",
+          { class: "opened-qr-box" },
+          qrSvgElement(joinUrl, {
+            size: 148,
+            quietZone: 3,
+            label: `QR code to join with code ${code}`,
+          }),
+        ),
+        h(
+          "div",
+          { class: "opened-code-col" },
+          h("div", { class: "opened-code" }, code),
+          h("div", { class: "opened-url" }, joinUrl),
+        ),
+      ),
       h(
         "div",
         { class: "row-flex", style: "margin-bottom:16px" },
         copyCodeBtn,
         copyLinkBtn,
+        projectorBtn,
         monitorLink,
       ),
       h("div", { class: "dialog-actions" }, doneBtn),
@@ -1260,6 +1286,14 @@ export function renderExamEditor(container, _ctx, match) {
       dlg.close();
       dlg.remove();
     };
+    projectorBtn.addEventListener("click", () => {
+      close();
+      openProjectorDialog({
+        title: state.title.trim() || "Open exam",
+        code,
+        joinUrl,
+      });
+    });
     doneBtn.addEventListener("click", close);
     monitorLink.addEventListener("click", close);
     dlg.addEventListener("close", () => dlg.remove());

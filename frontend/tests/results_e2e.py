@@ -87,6 +87,10 @@ with sync_playwright() as pw:
     check("the question text is shown", es["body"] in page.inner_text(".grade-main"), es["body"])
     check("the grading guide is shown", "One mark per idea" in page.inner_text(".grade-main"))
     check("the progress starts at zero", "0 of 2 graded" in page.inner_text(".grade-questions, .head-actions"), page.inner_text(".head-actions"))
+    check("visual grading progress bar is shown", page.is_visible("#grade-progress .grade-prog-track"))
+    check("quick-score chips and feedback preset chips are shown",
+          len(page.query_selector_all("#grade-quick-scores .quick-chip")) >= 2
+          and len(page.query_selector_all("#grade-feedback-chips .quick-chip")) >= 3)
     check("both students wait", len(page.query_selector_all(".grade-student .pill.warn")) == 2)
     check("the first student is selected", "Aisyah" in page.inner_text(".grade-main"))
     check("her answer is on screen", "It tells who and where." in page.inner_text(".grade-main"))
@@ -106,9 +110,19 @@ with sync_playwright() as pw:
     check("the graded student shows their points",
           f"{essay_weight} / {essay_weight}" in page.query_selector(".grade-student .pill.ok").inner_text())
 
-    page.query_selector_all(".pts .bubble.as-btn")[0].click()
-    page.click("button[data-save]")
+    # Grading Turbo on student 2: quick-score chip (0), feedback preset chip, and Ctrl+Enter save
+    page.click("#grade-quick-scores .quick-chip[data-quick-score='0']")
+    page.click("#grade-feedback-chips .quick-chip:has-text('Needs more detail')")
+    check("feedback preset chip fills the comment box",
+          page.input_value("#grade-comment") == "Needs more detail.",
+          page.input_value("#grade-comment"))
+    page.focus("#grade-comment")
+    page.keyboard.press("Control+Enter")
     page.wait_for_function("document.querySelectorAll('.grade-student .pill.ok').length === 2")
+    citra_grade = [g for g in srv.result_calls if g["action"] == "grade"][-1]
+    check("Ctrl+Enter saves quick-score and preset feedback",
+          citra_grade["points"] == 0 and citra_grade["feedback"] == "Needs more detail.",
+          str(citra_grade))
     check("both essays are graded", "2 of 2 graded" in page.inner_text(".head-actions"), page.inner_text(".head-actions"))
     page.wait_for_function("document.querySelector('.nav-badge').hidden")
     check("the badge clears when nothing waits", page.query_selector(".nav-badge").is_hidden())

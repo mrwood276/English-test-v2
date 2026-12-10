@@ -1,5 +1,27 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued 5) — Classroom Projector / QR Join Mode & Grading Essay Turbo
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Feature 1 — Classroom Projector / QR Join Mode (`qr.js`, `qr.test.ts`, `projectorDialog.js`, `icons.js`, `dashboard.js`, `examMonitor.js`, `examEditor.js`, `teacher.css`, `questions.css`, `teacher/index.html`):**
+  1. **Zero-dependency ISO/IEC 18004 QR Code SVG generator (`frontend/assets/js/shared/qr.js`)**: Byte mode, Error Correction Level M, Versions 1–8 (up to 152 UTF-8 bytes), 8-mask ISO penalty scoring, DOM-only SVG rendering (no `innerHTML`, adheres to `DEC-007`). Verified by 4 unit tests in `frontend/tests/unit/qr.test.ts` (zero RS syndrome across versions, finder/timing/dark-module geometry, Annex I reference vector, payload overflow error).
+  2. **Fullscreen Classroom Projector modal (`frontend/assets/js/teacher/components/projectorDialog.js`)**: giant scannable QR SVG, large 6-character code, full join URL, `Copy code` / `Copy link`, `Fullscreen` toggle, Escape/Close, and optional live `X joined` / `Y working` counter pills auto-refreshing every 10s with clean disconnect on close.
+  3. **Wired across all 3 live-exam touchpoints**:
+     - **Dashboard** (`dashboard.js`): `Projector / QR` button (`[data-projector]`) on the Open-now card with live counter polling.
+     - **Live Monitor** (`examMonitor.js`): `Projector / QR` button (`#monitor-projector-btn`) in the `#/monitor/:examId` header.
+     - **Exam Editor** (`examEditor.js`): `"Exam is open"` dialog now displays a compact inline QR code beside the join code plus a `Projector / QR` button (`#ee-opened-projector`) to launch the full projector view.
+- **Feature 2 — Grading Essay Turbo (`gradingQuestion.js`, `results.css`):**
+  1. **Quick-score preset chips (`#grade-quick-scores`)**: 1-click `0`, `50%`, `75%`, `Full` chips synced with `pointsPicker` (reserving `0` and `Full` first so small point weights like 2 pts display `0 (0)`, `50% (1)`, `Full (2)`).
+  2. **Quick feedback preset chips (`#grade-feedback-chips`)**: 1-click reusable teacher comments (`Clear and accurate`, `Good idea, check grammar`, `Check verb tense`, `Needs more detail`, `Incomplete answer`) cleanly appended into `#grade-comment`.
+  3. **Keyboard shortcuts**: `Ctrl+Enter` / `Cmd+Enter` saves and advances to the next student (even while focused in `#grade-comment`); `Alt+ArrowLeft`/`Alt+ArrowRight` (and `[` / `]` outside inputs) step across students, with automatic listener cleanup when detached from the DOM.
+  4. **Visual progress meter & bubble contrast fix**: added `#grade-progress` progress bar beside `"X of Y graded"`, and fixed a pre-existing CSS cascade bug in `results.css` where `.bubble.as-btn` (`background: transparent` in `questions.css`) hid selected `.bubble.as-btn.fill` white numbers on white background.
+  5. Bumped `frontend/teacher/index.html` stylesheet query string to `?v=20261210b`.
+- **Verification:**
+  - `deno fmt` & `deno lint` clean (108 files).
+  - Backend **185 passed**, frontend unit **48 passed** (including 4 new QR tests).
+  - All **14 Playwright E2E suites** PASS (`dashboard_e2e` 41, `monitor_e2e` 38, `exams_e2e` 107, `results_e2e` 91, plus all 10 other suites); **`a11y_check.py`** 0 serious/critical violations.
+  - Visual screenshot QA verified at desktop (`1440×900`) and mobile (`390×844`) with 0 horizontal overflow (caught and fixed `.projector-dialog` cascade width, `Full` quick-score dedup priority, and `.bubble.as-btn.fill` contrast before commit).
+
 ## 2026-12-10 (continued 4) — Notification Bell Top-Right Placement, Copy De-clutter & Test Code Alignment
 - Agent: Google Antigravity.
 - Branch: `ai-development`.

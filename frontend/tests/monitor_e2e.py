@@ -75,6 +75,14 @@ with sync_playwright() as pw:
 
     # ---------- per-exam live table (mockup 12) ----------
     check("the exam title is the heading", exam["title"] in page.inner_text("h1"))
+    check("monitor header offers Projector / QR", page.is_visible("#monitor-projector-btn"))
+    page.click("#monitor-projector-btn")
+    page.wait_for_selector("dialog.projector-dialog[open]")
+    check("monitor projector dialog renders QR and test code",
+          page.query_selector("dialog.projector-dialog .qr-svg path") is not None
+          and page.inner_text("dialog.projector-dialog .projector-code").strip() == CODE)
+    page.click("#projector-close")
+    page.wait_for_selector("dialog.projector-dialog", state="detached")
     check("the board and its strip draw no stray 'null'",
           "null" not in page.inner_text(".strip").lower().split()
           and "null" not in page.inner_text(".main").lower().split(),

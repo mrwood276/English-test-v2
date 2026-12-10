@@ -1,6 +1,19 @@
 # 08 HANDOFF
 
-**Short header (2026-12-10, Google Antigravity — Notification Bell Placement, Copy De-clutter & Test Code Alignment)**
+**Short header (2026-12-10, Google Antigravity — Classroom Projector / QR Join Mode & Grading Essay Turbo)**
+
+| | |
+|---|---|
+| AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
+| Task | Implement the two highest-impact classroom upgrades: (1) Classroom Projector / QR Join Mode so students scan a QR code or read a giant join code on the projector; (2) Grading Essay Turbo with quick-score chips, quick feedback chips, keyboard shortcuts, and a visual progress bar. |
+| Completed | Built a zero-dep ISO/IEC 18004 QR Code SVG generator (`shared/qr.js` + 4 unit tests in `qr.test.ts`); created fullscreen `projectorDialog.js` with QR, giant code, join URL, Copy code/link, Fullscreen toggle, and 10s live joined/working polling; wired Projector/QR into Dashboard, Live Monitor, and Exam Editor's `"Exam is open"` dialog (with inline QR); added Grading Essay Turbo (`gradingQuestion.js` + `results.css`) with quick-score presets (`0`/`50%`/`75%`/`Full`), 1-click feedback chips, `Ctrl+Enter`/`Alt+Arrows` shortcuts, and visual grading progress meter; fixed pre-existing `.bubble.as-btn.fill` contrast bug; bumped CSS cache query to `?v=20261210b`. |
+| Files changed | `frontend/assets/js/shared/{qr,icons}.js`, `frontend/assets/js/teacher/components/projectorDialog.js`, `frontend/assets/js/teacher/screens/{dashboard,examMonitor,examEditor,gradingQuestion}.js`, `frontend/assets/css/{teacher,questions,results}.css`, `frontend/teacher/index.html`, `frontend/tests/unit/qr.test.ts`, `frontend/tests/{dashboard,monitor,exams,results}_e2e.py`, `.ai/{04,07,08}.md`. |
+| Database/config changes | None. |
+| Tests | `deno lint` clean (108 files); backend **185 passed**, frontend unit **48 passed** (4 new QR tests); all **14 Playwright E2E suites** PASS (`dashboard` 41, `monitor` 38, `exams` 107, `results` 91, plus all 10 other suites); `a11y_check.py` 0 serious/critical violations; desktop (`1440×900`) & mobile (`390×844`) screenshot QA clean. |
+| Open tasks | Push `ai-development` and merge into `publish` when owner approves for Cloudflare Pages deploy. |
+| Next recommended task | Owner review & deploy approval, then next upgrade from roadmap (e.g., Live Monitor Quick Actions & Auto-Refresh Pulse, Student Exam Polish, or Question Bank CSV/Word Template Export). |
+
+**Previous short header (2026-12-10, Google Antigravity — Notification Bell Placement, Copy De-clutter & Test Code Alignment)**
 
 | | |
 |---|---|
