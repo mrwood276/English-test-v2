@@ -19,3 +19,9 @@ export function asFeedback(v: unknown): string | null {
   if (isBlank(v)) return null;
   return asString(v, "Comment", { max: 2000 });
 }
+
+/** Live broadcast announcement to running student screens; blank clears the current banner. */
+export function asBroadcastMessage(v: unknown): string | null {
+  if (isBlank(v)) return null;
+  return asString(v, "Message", { max: 500 });
+}

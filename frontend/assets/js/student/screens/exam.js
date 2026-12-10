@@ -444,6 +444,7 @@ export function renderExam(root, ctx) {
     index = Math.max(0, Math.min(total - 1, next));
     const question = state.questions[index];
     block = questionBlock(question, state.media, {
+      sessionId: state.session?.id || "",
       value: (id) => store.textOf(id),
       onAnswer: (id, text) => {
         if (!store.setText(id, text)) return;

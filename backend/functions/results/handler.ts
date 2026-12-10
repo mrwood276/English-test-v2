@@ -3,7 +3,12 @@ import { methodNotAllowed, notFound } from "../_shared/errors.ts";
 import { requireStaff, type StaffDb } from "../_shared/auth.ts";
 import { callRpc, type RpcDb } from "../_shared/rpc.ts";
 import { asBool, asEnum, asObject, asUuid } from "../_shared/validate.ts";
-import { asFeedback, asPoints, asSeconds } from "./parse.ts";
+import {
+  asBroadcastMessage,
+  asFeedback,
+  asPoints,
+  asSeconds,
+} from "./parse.ts";
 
 export type Db = StaffDb & RpcDb;
 
@@ -17,6 +22,7 @@ const ACTIONS = [
   "grade", // grade one answer by hand (BR-07, BR-18)
   "add_time", // BR-11: more time while the test runs
   "add_exam_time", // BR-11 at exam scope: more time for everyone still working
+  "broadcast", // live announcement banner pushed to running student screens via heartbeat
   "reopen", // BR-11: let a collected student continue
   "grant_retake", // BR-02: the teacher allows one more attempt
   "revoke_retake", // take an unused permission back
@@ -119,6 +125,15 @@ export function createHandler(getDb: () => Db) {
           added: await callRpc(db, "add_exam_time", {
             p_exam_id: asUuid(b.exam_id, "Exam"),
             p_seconds: asSeconds(b.minutes, "Minutes"),
+            p_actor: me.userId,
+          }),
+        };
+
+      case "broadcast":
+        return {
+          broadcast: await callRpc(db, "broadcast_exam_message", {
+            p_exam_id: asUuid(b.exam_id, "Exam"),
+            p_message: asBroadcastMessage(b.message),
             p_actor: me.userId,
           }),
         };

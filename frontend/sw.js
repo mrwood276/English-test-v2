@@ -7,7 +7,7 @@
  * All *.supabase.co API/storage requests bypass the cache completely.
  */
 
-const CACHE_NAME = "eng-test-student-v2.1";
+const CACHE_NAME = "eng-test-student-v2.2";
 
 const PRECACHE_URLS = [
   "./",
@@ -57,9 +57,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Never cache backend Edge Functions, auth, or storage calls
+  // Never cache backend Edge Functions, auth, storage calls, or the teacher/admin app
   if (
-    url.origin.includes("supabase.co") || url.pathname.includes("/functions/")
+    url.origin.includes("supabase.co") ||
+    url.pathname.includes("/functions/") ||
+    url.pathname.startsWith("/teacher") ||
+    url.pathname.includes("/teacher/")
   ) {
     return;
   }

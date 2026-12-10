@@ -1,5 +1,25 @@
 # 07 CHANGELOG
 
+## 2026-12-10 — Broadcast Backend/SQL, Student Audio Persistence, Service Worker Isolation & E2E Flake Fix
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **What changed:**
+  1. **Live Broadcast Backend & SQL (`20261007000000_exam_broadcast.sql`, `results` handler):**
+     - Added `announcement text` and `announcement_at timestamptz` columns to `public.exams`.
+     - Added DEC-041 owner-scoped RPC `public.broadcast_exam_message(p_exam_id, p_message, p_actor)` with 500-char validation, blank-to-clear support, `exam.broadcast` audit log, and `service_role`-only grants.
+     - Updated `public.session_heartbeat(p_id)` to return `'announcement'` from `public.exams`.
+     - Wired `action: "broadcast"` and `asBroadcastMessage()` in `backend/functions/results/{handler,parse}.ts` with 3 new Deno tests in `backend/tests/results.test.ts`.
+     - Added rolled-back SQL test `supabase/tests/exam_broadcast_test.sql`.
+  2. **Audio Play Limit Persistence (`frontend/assets/js/student/components/question.js`, `screens/exam.js`):**
+     - Switched play counter from `sessionStorage` (`ENG_AUDIO_PLAY_${file.id}`) to `localStorage` scoped per session (`ENG_AUDIO_PLAY_${sessionId}_${file.id}`) with `Number.isFinite` guard, preventing resets across tabs while isolating separate exam sessions/retakes.
+  3. **Service Worker Teacher Bypass (`frontend/sw.js`):**
+     - Bypassed `/teacher` paths completely so student shell caching never intercepts `/teacher/` or serves student HTML offline at `/teacher/`; bumped `CACHE_NAME` to `eng-test-student-v2.2`.
+  4. **Monitor E2E Flake Fix (`frontend/tests/monitor_e2e.py`):**
+     - Fixed race in "empty hub explains itself" by waiting for `.list-status p.sub` instead of `.list-status, .qtable` (which matched the empty skeleton before `results.activity()` finished).
+- **Live health probe (2026-12-10):** Supabase project `lbhnadqmokloyfarrzfv` confirmed running (`auth/v1/health` 200, `auth/v1/settings` email ON / signups OFF, `rest/v1/` 401 locked down, all 10 Edge Functions alive).
+- **Pending live apply (blocked on Management token):** `20261006000000_fix_auto_exam_open_status.sql` and `20261007000000_exam_broadcast.sql` + `results` Edge Function redeploy.
+- **Verification:** `deno lint` clean (106 files); `deno test --allow-env backend/tests/` **183 passed**; `deno test --allow-env --allow-read --no-check frontend/tests/unit/` **44 passed**; Playwright `student_e2e` (92), `monitor_e2e` (36 × 3 consecutive runs), `results_e2e` (87), `exams_e2e` (98), `teacher_e2e` (37) all green.
+
 ## 2026-10-23 (Auto-Add Folder Questions in Exam Setup) — User Request Completed & Verified
 - Agent: Google Antigravity.
 - Branch: `ai-development`. Target remote: `https://github.com/mrwood276/English-test-v2.git`.

@@ -15,7 +15,7 @@ const rich = (html, cls, tag = "div") => {
  * Images and audio for a question or a reading text. `urls` maps a media id to a short-lived link
  * from the `media` action; a file whose link is missing is shown as a small label instead of a broken player.
  */
-export function mediaBlock(files, urls) {
+export function mediaBlock(files, urls, sessionId = "") {
   if (!files || files.length === 0) return null;
   return h(
     "div",
@@ -30,10 +30,13 @@ export function mediaBlock(files, urls) {
       if (file.kind === "audio") {
         if (!url) return h("span", { class: "tag" }, icon("audio"), " Audio");
         const maxPlays = file.max_plays || 3;
-        const playKey = `ENG_AUDIO_PLAY_${file.id}`;
+        const playKey = sessionId
+          ? `ENG_AUDIO_PLAY_${sessionId}_${file.id}`
+          : `ENG_AUDIO_PLAY_${file.id}`;
         let plays = 0;
         try {
-          plays = parseInt(sessionStorage.getItem(playKey) || "0", 10);
+          const stored = parseInt(localStorage.getItem(playKey) || "0", 10);
+          plays = Number.isFinite(stored) && stored > 0 ? stored : 0;
         } catch {
           /* ignore */
         }
@@ -57,7 +60,7 @@ export function mediaBlock(files, urls) {
           audioEl.addEventListener("ended", () => {
             plays += 1;
             try {
-              sessionStorage.setItem(playKey, String(plays));
+              localStorage.setItem(playKey, String(plays));
             } catch {
               /* ignore */
             }
@@ -98,6 +101,7 @@ export function mediaBlock(files, urls) {
  */
 export function questionBlock(question, urls, handlers) {
   const id = question.question_id;
+  const sessionId = handlers.sessionId || "";
   const parts = [];
 
   if (question.passage) {
@@ -106,12 +110,12 @@ export function questionBlock(question, urls, handlers) {
         "div",
         { class: "passage" },
         h("strong", { class: "passage-title" }, question.passage.title),
-        mediaBlock(question.passage.media, urls),
+        mediaBlock(question.passage.media, urls, sessionId),
         rich(question.passage.body, "passage-body serif"),
       ),
     );
   }
-  const ownMedia = mediaBlock(question.media, urls);
+  const ownMedia = mediaBlock(question.media, urls, sessionId);
   if (ownMedia) parts.push(ownMedia);
   parts.push(rich(question.body || "", "qtext serif"));
 

@@ -1,6 +1,20 @@
 # 08 HANDOFF
 
-**Short header (2026-10-23, Google Antigravity — End-to-End Trial & Feature Expansion Pass)**
+**Short header (2026-12-10, Google Antigravity — Audit Fix Pass & Live Health Check)**
+
+| | |
+|---|---|
+| AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
+| Task | Fix real gaps found during codebase takeover audit (missing Broadcast SQL/Edge implementation, audio play counter storage scope, SW `/teacher/` interception, `monitor_e2e` race flake) and verify live Supabase health. |
+| Completed | 1. Added `supabase/migrations/20261007000000_exam_broadcast.sql` + `supabase/tests/exam_broadcast_test.sql` + `results` Edge Function `broadcast` action & tests; 2. Hardened student audio play counter to session-scoped `localStorage`; 3. Bypassed `/teacher` paths in `frontend/sw.js` (`eng-test-student-v2.2`); 4. Fixed `monitor_e2e.py` empty-hub race flake (verified 3× green); 5. Verified Supabase `lbhnadqmokloyfarrzfv` is live (Auth + PostgREST + all 10 Edge Functions responding). |
+| Files changed | `supabase/migrations/20261007000000_exam_broadcast.sql`, `supabase/tests/exam_broadcast_test.sql`, `backend/functions/results/{handler,parse}.ts`, `backend/tests/results.test.ts`, `frontend/assets/js/student/components/question.js`, `frontend/assets/js/student/screens/exam.js`, `frontend/sw.js`, `frontend/tests/monitor_e2e.py`, `.ai/{04,05,07,08}.md`. |
+| Database/config changes | **NOT YET APPLIED LIVE** (no `SUPABASE_ACCESS_TOKEN` in environment): apply `20261006000000_fix_auto_exam_open_status.sql` and `20261007000000_exam_broadcast.sql` (with `schema_migrations` rows + rolled-back `exam_broadcast_test.sql`), then redeploy `results` Edge Function. |
+| Tests | Backend **183 passed**, frontend unit **44 passed**, `deno lint` clean (106 files), Playwright `student_e2e` (92), `monitor_e2e` (36 × 3 runs), `results_e2e` (87), `exams_e2e` (98), `teacher_e2e` (37) all green. |
+| Open tasks | Live apply of the 2 pending migrations + `results` redeploy; Cloudflare Pages URL live verification (awaiting URL from owner); TASK-033 (D-2), TASK-044 (scale/perf), TASK-045 (D-3). |
+| Next recommended task | Apply pending SQL migrations + redeploy `results` once owner provides Supabase token (or runs in Supabase dashboard), and verify the hosted Cloudflare Pages URL in the live browser. |
+| Important notes | Working branch is `ai-development`. Never merge/push directly to `publish` without explicit owner approval. |
+
+**Previous short header (2026-10-23, Google Antigravity — End-to-End Trial & Feature Expansion Pass)**
 
 | | |
 |---|---|

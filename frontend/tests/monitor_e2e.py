@@ -159,7 +159,7 @@ with sync_playwright() as pw:
         if srv.sessions[sid]["status"] == "in_progress":
             srv.session_grade(sid, "submitted")
     page.reload()
-    page.wait_for_selector(".list-status, .qtable")
+    page.wait_for_selector(".list-status p.sub")
     check("empty hub explains itself",
           "No exam has students working" in page.inner_text(".main"),
           page.inner_text(".main")[:200])
