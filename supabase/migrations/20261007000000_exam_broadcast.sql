@@ -3,8 +3,8 @@
 -- public.broadcast_exam_message, and updates public.session_heartbeat to return
 -- the current exam announcement on every heartbeat.
 --
--- Status: WRITTEN in git (NOT YET APPLIED LIVE — apply with schema_migrations row
--- and redeploy the `results` Edge Function before using Broadcast on live).
+-- Status: APPLIED LIVE 2026-12-10 (ledger version 20261210045234, name exam_broadcast),
+-- verified rolled-back via supabase/tests/exam_broadcast_test.sql, and `results` v7 deployed ACTIVE.
 
 alter table public.exams
   add column if not exists announcement text,

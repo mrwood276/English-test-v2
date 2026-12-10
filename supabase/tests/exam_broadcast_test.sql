@@ -36,9 +36,9 @@ begin
   returning id into v_exam;
 
   insert into public.exam_sessions (
-    exam_id, student_name, student_class, status, started_at, ends_at, questions_snapshot
+    exam_id, student_name, student_class, status, started_at, ends_at, questions_snapshot, answer_key
   ) values (
-    v_exam, 'Siti', 'X IPA 1', 'in_progress', now(), now() + interval '30 minutes', '[]'::jsonb
+    v_exam, 'Siti', 'X IPA 1', 'in_progress', now(), now() + interval '30 minutes', '[]'::jsonb, '[]'::jsonb
   ) returning id into v_session;
 
   -- 1. Initially heartbeat returns empty announcement

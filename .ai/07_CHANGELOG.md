@@ -17,7 +17,11 @@
   4. **Monitor E2E Flake Fix (`frontend/tests/monitor_e2e.py`):**
      - Fixed race in "empty hub explains itself" by waiting for `.list-status p.sub` instead of `.list-status, .qtable` (which matched the empty skeleton before `results.activity()` finished).
 - **Live health probe (2026-12-10):** Supabase project `lbhnadqmokloyfarrzfv` confirmed running (`auth/v1/health` 200, `auth/v1/settings` email ON / signups OFF, `rest/v1/` 401 locked down, all 10 Edge Functions alive).
-- **Pending live apply (blocked on Management token):** `20261006000000_fix_auto_exam_open_status.sql` and `20261007000000_exam_broadcast.sql` + `results` Edge Function redeploy.
+- **Live apply & verification (2026-12-10, via Supabase MCP):**
+  - Applied `fix_auto_exam_open_status` (ledger `20261210045156`) and `exam_broadcast` (ledger `20261210045234`); dry-run caught missing `answer_key` NOT NULL in `exam_broadcast_test.sql` fixture (fixed in git).
+  - Both live rolled-back SQL tests passed (`AUTO EXAM OPEN TEST PASSED`, `EXAM BROADCAST LIVE VERIFICATION PASSED`).
+  - Redeployed `results` Edge Function to **v7 ACTIVE** (`verify_jwt: false`, tokenless `401`).
+  - Security Advisor: **0 ERROR** (23 INFO = DEC-002 posture, 1 WARN = ISSUE-005). Live fingerprint intact: 40 questions / 0 archived, 0 exams, 0 sessions, 3 profiles, 7 backups, **86** public functions.
 - **Verification:** `deno lint` clean (106 files); `deno test --allow-env backend/tests/` **183 passed**; `deno test --allow-env --allow-read --no-check frontend/tests/unit/` **44 passed**; Playwright `student_e2e` (92), `monitor_e2e` (36 × 3 consecutive runs), `results_e2e` (87), `exams_e2e` (98), `teacher_e2e` (37) all green.
 
 ## 2026-10-23 (Auto-Add Folder Questions in Exam Setup) — User Request Completed & Verified
