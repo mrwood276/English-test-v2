@@ -2,6 +2,12 @@ import { h, mount } from "../../shared/dom.js";
 import { plainText } from "../../shared/rich.js";
 import { icon } from "../../shared/icons.js";
 import { qrSvgElement } from "../../shared/qr.js";
+import {
+  distributePoints,
+  formatPoints,
+  isUniformWeights,
+  sumPoints,
+} from "../../shared/points.js";
 import { debounce, toast } from "../../shared/ui.js";
 import { exams } from "../api/exams.js";
 import { questionBank } from "../api/questionBank.js";
@@ -69,6 +75,7 @@ export function renderExamEditor(container, _ctx, match) {
     is_template: false,
     session_count: 0,
     questions: [], // [{ id, body, type, weight }] in chosen order
+    autoBalance: !examId, // new exams auto-split 100 pts evenly; existing exams preserve saved weights
     poolCount: null,
     dirty: false,
     loaded: false,
@@ -379,6 +386,17 @@ export function renderExamEditor(container, _ctx, match) {
   });
   const chosenList = h("div", { class: "picker-list chosen" });
   const chosenSummary = h("p", { class: "sub" }, "No questions selected yet.");
+  const autoBalanceBox = h("input", {
+    type: "checkbox",
+    id: "ee-auto-balance",
+    checked: state.autoBalance,
+  });
+  const autoBalanceLabel = h(
+    "label",
+    { class: "check auto-balance-toggle" },
+    autoBalanceBox,
+    "Auto-split 100 pts",
+  );
   const balancePtsBtn = h(
     "button",
     {
@@ -389,19 +407,66 @@ export function renderExamEditor(container, _ctx, match) {
     },
     "Auto-balance 100 pts",
   );
+
+  function applyAutoBalance() {
+    const n = state.questions.length;
+    if (n === 0) return;
+    const weights = distributePoints(n, 100);
+    for (let i = 0; i < n; i++) state.questions[i].weight = weights[i];
+  }
+
+  function maybeAutoBalance() {
+    if (state.autoBalance && state.questions.length > 0) applyAutoBalance();
+  }
+
+  function formatChosenSummary() {
+    const n = state.questions.length;
+    if (n === 0) return "No questions selected yet.";
+    const weights = state.questions.map((q) => Number(q.weight) || 1);
+    const total = sumPoints(weights);
+    const each = isUniformWeights(weights)
+      ? ` · ${formatPoints(weights[0])} pts each`
+      : "";
+    return `${n} question${n === 1 ? "" : "s"}${each} · ${
+      formatPoints(total)
+    } points in total`;
+  }
+
+  autoBalanceBox.addEventListener("change", () => {
+    state.autoBalance = autoBalanceBox.checked;
+    if (state.autoBalance && state.questions.length > 0) {
+      applyAutoBalance();
+      markDirty();
+      renderChosen();
+      const weights = state.questions.map((q) => q.weight);
+      const each = isUniformWeights(weights)
+        ? ` (${formatPoints(weights[0])} pts each)`
+        : "";
+      toast(
+        `Points balanced to 100 across ${state.questions.length} question${
+          state.questions.length === 1 ? "" : "s"
+        }${each}.`,
+      );
+    }
+  });
+
   balancePtsBtn.addEventListener("click", () => {
     const n = state.questions.length;
     if (n === 0) return;
-    // Distribute 100 points evenly in 0.5-point steps (or whole numbers when exact) so sum === 100.
-    const halfUnits = Math.floor(200 / n);
-    const remainder = 200 - halfUnits * n;
-    for (let i = 0; i < n; i++) {
-      const units = halfUnits + (i < remainder ? 1 : 0);
-      state.questions[i].weight = units / 2;
-    }
+    state.autoBalance = true;
+    autoBalanceBox.checked = true;
+    applyAutoBalance();
     markDirty();
     renderChosen();
-    toast(`Points balanced to 100 across ${n} question${n === 1 ? "" : "s"}.`);
+    const weights = state.questions.map((q) => q.weight);
+    const each = isUniformWeights(weights)
+      ? ` (${formatPoints(weights[0])} pts each)`
+      : "";
+    toast(
+      `Points balanced to 100 across ${n} question${
+        n === 1 ? "" : "s"
+      }${each}.`,
+    );
   });
   // Reordering the chosen list is the one way to choose the order the exam asks its questions in: the list
   // IS the order `save_exam` writes, so a reorder is an ordinary edit of this draft and nothing is sent
@@ -493,8 +558,8 @@ export function renderExamEditor(container, _ctx, match) {
       type: "number",
       min: "0.01",
       max: "100",
-      step: "0.5",
-      value: String(q.weight ?? 1),
+      step: "0.01",
+      value: formatPoints(q.weight ?? 1),
       "aria-label": `Points for ${plainText(q.body)}`,
     });
     const rm = h("button", {
@@ -504,12 +569,18 @@ export function renderExamEditor(container, _ctx, match) {
     }, "✕");
     weight.addEventListener("change", () => {
       q.weight = Number(weight.value) || 1;
+      if (state.autoBalance) {
+        state.autoBalance = false;
+        autoBalanceBox.checked = false;
+      }
       markDirty();
+      chosenSummary.textContent = formatChosenSummary();
       renderSummary();
     });
     rm.addEventListener("click", () => {
       state.questions.splice(index, 1);
       removeTicks.delete(q.id);
+      maybeAutoBalance();
       markDirty();
       renderChosen();
       renderSummary();
@@ -602,16 +673,10 @@ export function renderExamEditor(container, _ctx, match) {
   function paintChosen() {
     chosenList.replaceChildren(...state.questions.map(chosenRow));
     reorderHint.hidden = state.questions.length < 2;
-    const total = state.questions.reduce(
-      (s, q) => s + (Number(q.weight) || 1),
-      0,
-    );
-    chosenSummary.textContent = state.questions.length === 0
-      ? "No questions selected yet."
-      : `${state.questions.length} question${
-        state.questions.length === 1 ? "" : "s"
-      } · ${total} points in total`;
+    chosenSummary.textContent = formatChosenSummary();
     balancePtsBtn.hidden = state.questions.length === 0;
+    autoBalanceLabel.hidden = state.questions.length === 0;
+    autoBalanceBox.checked = state.autoBalance;
     updateRemoveBar();
     renderSummary();
   }
@@ -690,6 +755,7 @@ export function renderExamEditor(container, _ctx, match) {
       weight: q.default_weight ?? q.weight ?? 1,
     });
     addTicks.delete(q.id);
+    maybeAutoBalance();
     markDirty();
     renderChosen();
     renderPicker();
@@ -884,6 +950,7 @@ export function renderExamEditor(container, _ctx, match) {
         });
       }
 
+      maybeAutoBalance();
       markDirty();
       renderChosen();
       renderPicker();
@@ -943,6 +1010,7 @@ export function renderExamEditor(container, _ctx, match) {
             weight: q ? q.weight ?? 1 : 1,
           });
         }
+        maybeAutoBalance();
         markDirty();
         addTicks.clear();
         renderChosen();
@@ -970,6 +1038,7 @@ export function renderExamEditor(container, _ctx, match) {
       onApply: () => {
         state.questions = state.questions.filter((q) => !removeTicks.has(q.id));
         removeTicks.clear();
+        maybeAutoBalance();
         markDirty();
         renderChosen();
       },
@@ -1389,9 +1458,8 @@ export function renderExamEditor(container, _ctx, match) {
 
   function renderSummary() {
     const items = [];
-    const totalPts = state.questions.reduce(
-      (s, q) => s + (Number(q.weight) || 1),
-      0,
+    const totalPts = sumPoints(
+      state.questions.map((q) => Number(q.weight) || 1),
     );
     items.push([
       state.title.trim() ? "ok" : "warn",
@@ -1401,7 +1469,9 @@ export function renderExamEditor(container, _ctx, match) {
       items.push([
         state.questions.length ? "ok" : "warn",
         state.questions.length
-          ? `${state.questions.length} questions · ${totalPts} points`
+          ? `${state.questions.length} questions · ${
+            formatPoints(totalPts)
+          } points`
           : "No questions selected",
       ]);
     } else {
@@ -1645,7 +1715,12 @@ export function renderExamEditor(container, _ctx, match) {
       "div",
       { class: "chosen-head row-flex" },
       chosenSummary,
-      balancePtsBtn,
+      h(
+        "div",
+        { class: "chosen-controls row-flex" },
+        autoBalanceLabel,
+        balancePtsBtn,
+      ),
     ),
     removeBar.el,
     chosenList,
@@ -1911,6 +1986,7 @@ export function renderExamEditor(container, _ctx, match) {
             type: q.type ?? "multiple_choice",
             weight: Number(q.weight) || 1,
           }));
+          maybeAutoBalance();
           markDirty();
           toast(
             fromFolder

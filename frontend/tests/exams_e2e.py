@@ -510,15 +510,36 @@ with sync_playwright() as pw:
     page.wait_for_selector(".qtable")
     check("unsaved title was not saved", srv.exams[EXAM1]["title"] == "Narrative Text, Daily Test 3")
 
-    # --- Save & Open 1-click flow from New Exam: enforces readiness (100 pts) then opens with code dialog
+    # --- New Exam auto-splits 100 pts evenly as questions are added/removed, and Save & Open enforces 100 pts
     page.goto(BASE + "#/exams/new")
     page.wait_for_selector("#ee-title")
     page.fill("#ee-title", "Quick Open Quiz")
     page.wait_for_selector(".picker-item .ee-quick-add")
     page.click(".picker-item .ee-quick-add")
     page.wait_for_function("document.querySelectorAll('.chosen-item').length === 1")
+    check("new exam has Auto-split 100 pts enabled by default", page.is_checked("#ee-auto-balance"))
+    w1 = page.eval_on_selector_all(".chosen-item .weight-input", "els => els.map(e => Number(e.value))")
+    check("adding 1st question auto-sets it to 100 pts", w1 == [100], str(w1))
+    page.click(".picker-item .ee-quick-add")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length === 2")
+    w2 = page.eval_on_selector_all(".chosen-item .weight-input", "els => els.map(e => Number(e.value))")
+    check("adding 2nd question auto-splits to 50 pts each", w2 == [50, 50], str(w2))
+    page.click(".picker-item .ee-quick-add")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length === 3")
+    w3 = page.eval_on_selector_all(".chosen-item .weight-input", "els => els.map(e => Number(e.value))")
+    check("adding 3rd question auto-splits to 33.34/33.33/33.33 (= 100)",
+          w3 == [33.34, 33.33, 33.33] and abs(sum(w3) - 100) < 0.001, str(w3))
+    # Removing a question rebalances the remaining questions back to 100 pts
+    page.click(".chosen-item:last-child button:has-text('✕')")
+    page.wait_for_function("document.querySelectorAll('.chosen-item').length === 2")
+    w2_after = page.eval_on_selector_all(".chosen-item .weight-input", "els => els.map(e => Number(e.value))")
+    check("removing a question auto-rebalances remaining questions to 50 pts each",
+          w2_after == [50, 50], str(w2_after))
     check("Save & Open button is shown for a new non-template exam", page.is_visible("#ee-save-open-btn"))
-    # First click while points != 100 saves as draft and explains the readiness blocker
+    # Manually editing a weight turns off Auto-split so custom weights are preserved, and Save & Open warns if != 100
+    page.fill(".chosen-item:first-child .weight-input", "10")
+    page.dispatch_event(".chosen-item:first-child .weight-input", "change")
+    check("editing a weight manually turns off Auto-split 100 pts", not page.is_checked("#ee-auto-balance"))
     page.click("#ee-save-open-btn")
     page.wait_for_selector(".toast.bad:has-text('expected 100')")
     check("Save & Open saves draft and warns when points do not total 100",

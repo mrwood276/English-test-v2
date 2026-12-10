@@ -1,5 +1,21 @@
 # 07 CHANGELOG
 
+## 2026-12-10 (continued 6) — Automatic 100-Point Distribution in Exam Editor
+- Agent: Google Antigravity.
+- Branch: `ai-development`.
+- **Automatic even 100-point splitting (`points.js`, `points.test.ts`, `examEditor.js`, `questions.css`, `teacher/index.html`):**
+  1. **Exact integer-hundredths point splitter (`frontend/assets/js/shared/points.js`)**: `distributePoints(count, 100)`, `sumPoints()`, `formatPoints()`, and `isUniformWeights()` divide 100.00 cleanly across any question count `1..200` at `0.01` precision matching `exam_questions.weight numeric(6,2)` (e.g., 40 questions → `2.5` each, 50 → `2` each, 25 → `4` each, 16 → `6.25` each, 30 → 10 × `3.34` + 20 × `3.33` = exact `100`, with zero floating-point display drift).
+  2. **Live `Auto-split 100 pts` toggle (`#ee-auto-balance`) in Exam Editor (`examEditor.js`, `questions.css`)**:
+     - Enabled by default on **new exams** (including Question Bank / Folder `Create exam` handoffs), automatically rebalancing points on every add/remove so teachers never have to enter weights by hand.
+     - Disabled by default on **existing exams** so previously saved custom weights stay untouched unless the teacher turns on `Auto-split 100 pts` or clicks `Auto-balance 100 pts`.
+     - Editing any single `.weight-input` manually automatically turns off `Auto-split 100 pts` so custom overrides are respected; updated `.weight-input` `step="0.01"` so decimal weights like `2.5`, `1.25`, `3.33` are natively valid.
+     - Chosen summary now reads e.g. `40 questions · 2.5 pts each · 100 points in total` when uniform.
+  3. Bumped `frontend/teacher/index.html` stylesheet query string to `?v=20261210c`.
+- **Verification:**
+  - `deno fmt` & `deno lint` clean (109 files).
+  - Backend **185 passed**, frontend unit **52 passed** (including 4 new `points.test.ts` tests verifying every count `n = 1..200`).
+  - Playwright `exams_e2e.py` (**113 checks**), `question_bank_e2e.py` (**178 checks**), and `a11y_check.py` (0 serious/critical violations) all PASS; visual screenshot verified with 40 questions auto-split to `2.5` pts each (`100` pts total).
+
 ## 2026-12-10 (continued 5) — Classroom Projector / QR Join Mode & Grading Essay Turbo
 - Agent: Google Antigravity.
 - Branch: `ai-development`.

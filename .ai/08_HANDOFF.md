@@ -1,6 +1,19 @@
 # 08 HANDOFF
 
-**Short header (2026-12-10, Google Antigravity — Classroom Projector / QR Join Mode & Grading Essay Turbo)**
+**Short header (2026-12-10, Google Antigravity — Automatic 100-Point Distribution in Exam Editor)**
+
+| | |
+|---|---|
+| AI / date / branch | Google Antigravity (Primary Agent), 2026-12-10, `ai-development`. |
+| Task | Owner requested automatic point assignment when building exams so teachers don't manually edit weights for 40, 50, etc. questions (e.g., 40 questions → `2.5` pts each, 50 → `2` pts each, always totaling 100). |
+| Completed | Added zero-dep integer-hundredths helper `shared/points.js` + 4 unit tests in `points.test.ts` covering every count `1..200`; wired live `Auto-split 100 pts` toggle (`#ee-auto-balance`) into `examEditor.js` (ON by default on new exams & Question Bank handoffs, OFF on existing exams, auto-turns off if teacher edits a weight manually); upgraded `Auto-balance 100 pts` & `.weight-input` `step="0.01"` to exact 0.01 precision; added per-question rate to summary (`40 questions · 2.5 pts each · 100 points in total`); bumped CSS query to `?v=20261210c`. |
+| Files changed | `frontend/assets/js/shared/points.js`, `frontend/assets/js/teacher/screens/examEditor.js`, `frontend/assets/css/questions.css`, `frontend/teacher/index.html`, `frontend/tests/unit/points.test.ts`, `frontend/tests/exams_e2e.py`, `.ai/{04,07,08}.md`. |
+| Database/config changes | None (`exam_questions.weight` is already `numeric(6,2)` and `parseExamQuestions` already accepts `0.01..100`). |
+| Tests | `deno lint` clean (109 files); backend **185 passed**, frontend unit **52 passed** (4 new points tests); `exams_e2e.py` (113), `question_bank_e2e.py` (178), `a11y_check.py` (0 violations) PASS; 40-question visual screenshot verified (`2.5` pts each, `100` total). |
+| Open tasks | Push `ai-development` and merge into `publish` when owner approves for Cloudflare Pages deploy. |
+| Next recommended task | Owner deploy approval, then next requested upgrade. |
+
+**Previous short header (2026-12-10, Google Antigravity — Classroom Projector / QR Join Mode & Grading Essay Turbo)**
 
 | | |
 |---|---|

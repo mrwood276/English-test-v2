@@ -424,8 +424,19 @@
 .picker-list { border: 1.5px solid var(--line); border-radius: var(--radius-m); max-height: 360px; overflow-y: auto; background: var(--card); }
 .ee-quick-add { flex: none; min-height: 34px !important; padding: 0 11px !important; font-size: 13px !important; color: var(--pen); border-color: #bfd0f7; }
 .ee-quick-add:hover:not(:disabled) { background: var(--pen-tint); border-color: var(--pen); }
-.chosen-head { justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.chosen-head { justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 .chosen-head .sub { margin: 0; font-weight: 600; color: var(--ink); }
+.chosen-controls { align-items: center; gap: 10px; flex-wrap: wrap; }
+.auto-balance-toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer;
+  padding: 5px 10px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: var(--paper); transition: border-color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+}
+.auto-balance-toggle:has(input:checked) {
+  border-color: #9db7f5; background: var(--pen-tint); color: var(--pen);
+}
+.auto-balance-toggle input { width: 15px; height: 15px; accent-color: var(--pen); cursor: pointer; margin: 0; }
 .exam-opened-dialog { max-width: 560px; }
 .opened-qr-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px;
